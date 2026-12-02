@@ -5,7 +5,7 @@ import { gorselHazirla } from './gorsel.js';
 import { programGunu, seans, cezalar, seansYapildi, akisIlerle, DINLENME_SN, SEANS_AD, FAZ_AD, TOPLAM_HAFTA } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 
-const SURUM = '1.9.0';
+const SURUM = '1.9.1';
 
 // ---------- Durum ----------
 const S = {
@@ -549,7 +549,7 @@ function hareketHtml(h, i) {
 function seansKart(baslik, s, yapildi, id) {
   return `<div class="kart seans ${yapildi ? 'tamam' : ''}"><h2>${esc(baslik)} · ${s.tur} tur</h2>
     ${s.hareketler.map(hareketHtml).join('')}
-    ${yapildi ? `<button class="btn yapildi" data-seans="${id}">✓ Yapıldı</button>` : `<button class="btn ana baslat" data-akis="${id}">▶ Başla</button><button class="btn ince" data-seans="${id}" style="margin-top:8px">Başlamadan yaptım say</button>`}</div>`;
+    ${yapildi ? `<div class="btn yapildi">✓ Yapıldı</div>` : `<button class="btn ana baslat" data-akis="${id}">▶ Başla</button>`}</div>`;
 }
 function antrenmanHtml() {
   const t = bugun(), bas = S.fit?.programBasla;
@@ -567,7 +567,7 @@ function antrenmanHtml() {
       <p class="kucuk" style="margin-top:0">Bugün bunları da yapmalısın:</p>
       ${ceza.map((c) => { const pc = programGunu(c.tarih, bas); const sc = seans(pc.faz, pc.hafta, c.tip, c.seans); return `<p><b>${SEANS_AD[c.seans]}</b> (${sc.tur} tur): ${sc.hareketler.map((h) => `${esc(h.ad)} ${h.miktar}${h.birim === 'sn' ? ' sn' : ''}`).join(' · ')}</p>`; }).join('')}
       <p><b>+ 20 çömelme</b></p>
-      <button class="btn ${kayit?.ceza ? 'yapildi' : 'tehlike-dolu'}" data-ceza="1">${kayit?.ceza ? '✓ Ceza ödendi' : '✓ Cezayı yaptım'}</button></div>` : '';
+      ${kayit?.ceza ? '<div class="btn yapildi">✓ Ceza ödendi</div>' : '<button class="btn tehlike-dolu baslat" data-akis="ceza">▶ Cezayı başlat</button>'}</div>` : '';
   if (!pg.tip) return `<div class="sayfa">${ust}${durum}${haftaKart}<div class="kart bos"><span class="buyuk-emoji">😌</span>Hafta sonu dinlenme. Pazartesi devam.</div>${cezaKart}</div>`;
   const o = seans(pg.faz, pg.hafta, pg.tip, 'ogle'), a = seans(pg.faz, pg.hafta, pg.tip, 'aksam');
   return `<div class="sayfa">${ust}${durum}
@@ -579,21 +579,7 @@ function antrenmanHtml() {
 function antrenmanBagla() {
   $('#ayarBtn').onclick = () => sekmeGit('ayar');
   if ($('#basla')) $('#basla').onclick = () => V.profilYaz({ programBasla: bugun() });
-  app.querySelectorAll('[data-seans]').forEach((b) => (b.onclick = async () => {
-    const t = bugun(), ad = b.dataset.seans, simdi = seansYapildi(S.antrenmanlar[t], ad);
-    if (simdi && !(await onayla(`${SEANS_AD[ad]} geri alınsın mı?`, 'Evet, geri al'))) return;
-    const k = S.antrenmanlar[t];
-    const alan = { ogle: seansYapildi(k, 'ogle'), aksam: seansYapildi(k, 'aksam'), [ad]: !simdi };
-    await V.antrenmanYaz(t, alan);
-    if (!simdi) toast(alan.ogle && alan.aksam ? 'Bugün tamam, helal olsun 💪' : 'Helal olsun 💪 Whey zamanı 🥤');
-  }));
   app.querySelectorAll('[data-akis]').forEach((b) => (b.onclick = () => akisBaslat(b.dataset.akis)));
-  app.querySelectorAll('[data-ceza]').forEach((b) => (b.onclick = async () => {
-    const t = bugun(), simdi = !!S.antrenmanlar[t]?.ceza;
-    if (simdi && !(await onayla('Ceza geri alınsın mı?', 'Evet, geri al'))) return;
-    await V.antrenmanYaz(t, { ceza: !simdi });
-    if (!simdi) toast('Ceza ödendi ✓');
-  }));
 }
 
 // ---------- Adım adım antrenman ----------
@@ -611,10 +597,19 @@ function bip(uzun = false) {
 async function ekranAcikTut(ac) {
   try { if (ac && !kilit) kilit = await navigator.wakeLock?.request('screen'); if (!ac && kilit) { await kilit.release(); kilit = null; } } catch {}
 }
+function cezaPlani(t, bas) {
+  const liste = cezalar(S.antrenmanlar, t, bas);
+  if (!liste.length) return null;
+  const planlar = liste.map((c) => { const pc = programGunu(c.tarih, bas); return seans(pc.faz, pc.hafta, c.tip, c.seans); });
+  const tur = Math.max(...planlar.map((p) => p.tur));
+  const ek = { ad: 'Ceza çömelmesi', miktar: Math.ceil(20 / tur), artis: 0, birim: 'tekrar', nasil: 'Ağırlıksız ya da dumbbell göğüste; sandalyeye oturur gibi in, topuklardan it. Toplam 20 çömelme turlara bölündü.', video: 'https://www.youtube.com/results?search_query=' + encodeURIComponent('squat nasıl yapılır doğru form') };
+  return { tur, hareketler: [...planlar.flatMap((p) => p.hareketler), ek], not: '' };
+}
 function akisBaslat(ad) {
-  const t = bugun(), pg = programGunu(t, S.fit?.programBasla);
-  if (!pg?.tip) return;
-  S.akis = { ad, plan: seans(pg.faz, pg.hafta, pg.tip, ad), tur: 1, i: 0, asama: 'hareket', bitis: null };
+  const t = bugun(), bas = S.fit?.programBasla, pg = programGunu(t, bas);
+  const plan = ad === 'ceza' ? cezaPlani(t, bas) : pg?.tip ? seans(pg.faz, pg.hafta, pg.tip, ad) : null;
+  if (!plan) return;
+  S.akis = { ad, baslik: ad === 'ceza' ? '⚠️ Ceza' : SEANS_AD[ad], plan, tur: 1, i: 0, asama: 'hareket', bitis: null };
   bip(); ekranAcikTut(true); ciz(true); scrollTo(0, 0);
 }
 function sayacKur(sn, bitince) {
@@ -635,21 +630,24 @@ async function akisIleri() {
   Object.assign(a, akisIlerle(a, a.plan.tur, a.plan.hareketler.length), { bitis: null });
   if (a.asama === 'bitti') {
     const t = bugun(), k = S.antrenmanlar[t];
-    const alan = { ogle: seansYapildi(k, 'ogle'), aksam: seansYapildi(k, 'aksam'), [a.ad]: true };
-    await V.antrenmanYaz(t, alan);
-    a.hepsi = alan.ogle && alan.aksam;
+    if (a.ad === 'ceza') await V.antrenmanYaz(t, { ogle: seansYapildi(k, 'ogle'), aksam: seansYapildi(k, 'aksam'), ceza: true });
+    else {
+      const alan = { ogle: seansYapildi(k, 'ogle'), aksam: seansYapildi(k, 'aksam'), [a.ad]: true };
+      await V.antrenmanYaz(t, alan);
+      a.hepsi = alan.ogle && alan.aksam;
+    }
     bip(true); ekranAcikTut(false);
   }
   ciz(true); scrollTo(0, 0);
 }
 function akisHtml() {
   const a = S.akis, p = a.plan, n = p.hareketler.length;
-  const ilerleme = `<div class="akis-ust"><button class="ikon-btn" id="akisKapat" aria-label="Çık">✕</button><span>${esc(SEANS_AD[a.ad])}</span><b>Tur ${a.tur}/${p.tur}</b></div>
+  const ilerleme = `<div class="akis-ust"><button class="ikon-btn" id="akisKapat" aria-label="Çık">✕</button><span>${esc(a.baslik)}</span><b>Tur ${a.tur}/${p.tur}</b></div>
     <div class="akis-noktalar">${Array.from({ length: p.tur }, (_, t) => Array.from({ length: n }, (_, i) => { const once = t + 1 < a.tur || (t + 1 === a.tur && (i < a.i || a.asama === 'bitti')); const simdi = t + 1 === a.tur && i === a.i && a.asama === 'hareket'; return `<i class="${once ? 'ok' : ''} ${simdi ? 'simdi' : ''}"></i>`; }).join('')).join('<span></span>')}</div>`;
   if (a.asama === 'bitti') {
     return `<div class="sayfa akis">${ilerleme}<div class="akis-bitti"><span class="buyuk-emoji">🎉</span>
-      <h1>${a.hepsi ? 'Bugünlük antrenman bitti!' : a.ad === 'ogle' ? 'Öğlen seansı bitti!' : 'Akşam seansı bitti!'}</h1>
-      <p>${a.hepsi ? 'İki seans da tamam. Helal olsun 💪' : a.ad === 'ogle' ? 'Akşam 10 dakika daha var. Şimdi whey zamanı 🥤' : 'Öğlen seansını da unutma.'}</p>
+      <h1>${a.ad === 'ceza' ? 'Ceza ödendi!' : a.hepsi ? 'Bugünlük antrenman bitti!' : a.ad === 'ogle' ? 'Öğlen seansı bitti!' : 'Akşam seansı bitti!'}</h1>
+      <p>${a.ad === 'ceza' ? 'Borç kapandı. Bugünün seanslarını da unutma.' : a.hepsi ? 'İki seans da tamam. Helal olsun 💪' : a.ad === 'ogle' ? 'Akşam 10 dakika daha var. Şimdi whey zamanı 🥤' : 'Öğlen seansını da unutma.'}</p>
       <button class="btn ana" id="akisTamam">Tamam</button></div></div>`;
   }
   if (a.asama === 'dinlen') {
