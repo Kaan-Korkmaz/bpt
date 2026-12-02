@@ -1,11 +1,11 @@
 import * as V from './veri.js';
-import { haftaOzeti, urunKalem, hedefler, porsiyonUygula, kalemOranUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
+import { ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, hedefler, porsiyonUygula, kalemOranUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
 import { yemekTani, kocMetni, etiketOku } from './gemini.js';
 import { gorselHazirla } from './gorsel.js';
 import { bugununProgrami } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 
-const SURUM = '1.6.0';
+const SURUM = '1.7.0';
 
 // ---------- Durum ----------
 const S = {
@@ -100,6 +100,7 @@ V.oturumDinle((u) => {
   dinleyiciler.push(V.ogunleriDinle(gunKaydir(bugun(), -21), (l) => { S.ogunler = l; S.yuklendi.ogun = true; ciz(); dunuOzetle(); resimTemizle(); }));
   dinleyiciler.push(V.kilolariDinle((l) => { S.kilolar = l; ciz(); }));
   dinleyiciler.push(V.antrenmanlariDinle((l) => { S.antrenmanlar = l; ciz(); }));
+  dinleyiciler.push(V.suDinle((m) => { S.su = m; ciz(); }));
 });
 
 // ---------- Çizim ----------
@@ -259,6 +260,7 @@ function bugunHtml() {
   const dunOz = S.ozetler[dun];
   const dunGoster = bugunMu && dunOz && yerel.al('bpt-kapat-' + dun) !== '1';
   const gunOz = !bugunMu && !yarinMi ? S.ozetler[t] : null;
+  const suBugun = (S.su || {})[t] || 0;
   const sonKilo = S.kilolar.at(-1);
   const tartiZamani = bugunMu && (!sonKilo || sonKilo.tarih <= gunKaydir(t, -7));
   const baslik = bugunMu ? 'Bugün' : t === dun ? 'Dün' : t === gunKaydir(bg, 1) ? 'Yarın' : tarihYazi(t).split(' ').slice(0, 2).join(' ');
@@ -300,7 +302,8 @@ function bugunHtml() {
       <div class="kucuk soluk" style="margin-top:8px">Hedef ~${trSayi(hedef)} · alınan ~${trSayi(top.kcal)}</div></div></div>
     </div>
     ${denge}
-    ${bugunMu && urunler().length ? `<div class="hizli">${urunler().slice(0, 4).map((u, i) => `<button class="hz" data-urun="${i}" aria-label="${esc(u.ad)} ekle">${u.resim ? `<img src="data:image/jpeg;base64,${esc(u.resim)}" alt="">` : `<span class="hz-emoji">${u.tip === 'icecek' ? '☕' : '🍽️'}</span>`}<span class="hz-kcal">~${trSayi(urunKalem(u).kcal)}</span></button>`).join('')}</div>` : ''}
+    ${bugunMu && urunler().length ? `<div class="hizli">${urunler().slice(0, 4).map((u, i) => `<button class="hz" data-urun="${i}" aria-label="${esc(u.ad)} ekle">${kutuIcerik(u)}<span class="hz-kcal">~${trSayi(urunKalem(u).kcal)}</span></button>`).join('')}</div>` : ''}
+    ${bugunMu ? `<div class="kart su"><span>💧 Su</span><div class="su-bar">${Array.from({ length: SU_HEDEF }, (_, i) => `<i class="${i < suBugun ? 'dolu' : ''}"></i>`).join('')}</div><b>${suBugun}/${SU_HEDEF}</b><button class="ikon-btn" id="suEksi" aria-label="Bir bardak çıkar">−</button><button class="ikon-btn su-arti" id="suArti" aria-label="Bir bardak su ekle">+</button></div>` : ''}
     ${tartiZamani ? `<div class="kart"><h2>Tartıldın mı?</h2><form id="tf" class="btn-satir"><div class="alan" style="flex:1;margin:0"><input id="tk" inputmode="decimal" placeholder="${sonKilo ? trSayi(sonKilo.kg, 1) : 'kg'}"></div><button class="btn ana" style="flex:0 0 110px" type="submit">Kaydet</button></form></div>` : ''}
     <div class="kart"><h2>Öğünler</h2>${ogunler.length ? ogunler.map(ogunSatir).join('') : bugunMu ? `<div class="bos"><span class="buyuk-emoji">📷</span>Yediğin ya da içtiğin her şeyin fotoğrafını çek, gerisini ben hallederim.</div>` : '<div class="bos">Bu gün kayıt yok.</div>'}</div>
     ${bugunMu ? `<p class="soluk kucuk" style="text-align:center">Gün sabah 06:00'da yenilenir, dünün özeti o zaman gelir.</p>` : `<button class="btn" id="gBugun">Bugüne dön</button>`}
@@ -323,6 +326,8 @@ function bugunBagla() {
   if ($('#fotoBtn')) $('#fotoBtn').onclick = () => { if (!anahtarVar()) return; const f = $('#foto'); f.value = ''; f.click(); };
   if ($('#yf')) $('#yf').onsubmit = (e) => { e.preventDefault(); const m = $('#yazi').value.trim(); if (!m || !anahtarVar()) return; $('#yazi').value = ''; $('#yazi').blur(); tanimla({ metin: m }); };
   app.querySelectorAll('.ogun').forEach((b) => (b.onclick = () => ogunSheet(b.dataset.id)));
+  if ($('#suArti')) $('#suArti').onclick = () => V.suYaz(bugun(), ((S.su || {})[bugun()] || 0) + 1);
+  if ($('#suEksi')) $('#suEksi').onclick = () => V.suYaz(bugun(), Math.max(0, ((S.su || {})[bugun()] || 0) - 1));
   app.querySelectorAll('[data-urun]').forEach((b) => (b.onclick = () => urunEkleBugune(urunler()[+b.dataset.urun])));
   app.querySelectorAll('[data-kapat]').forEach((b) => (b.onclick = () => { yerel.koy('bpt-kapat-' + b.dataset.kapat, '1'); ciz(true); }));
   if ($('#tf')) $('#tf').onsubmit = async (e) => {
@@ -364,6 +369,17 @@ function yemekSatir(y, i, oranlar) {
 }
 
 // ---------- Ürünler / fincan ----------
+const SU_HEDEF = 8; // 8 × 250 ml ≈ 2 L içecekten (EFSA: erkek ~2,5 L toplam suyun ~%80'i)
+function emojiler(str) {
+  try { return Array.from(new Intl.Segmenter('tr', { granularity: 'grapheme' }).segment(str || ''), (x) => x.segment).filter((x) => x.trim()); }
+  catch { return Array.from(str || '').filter((x) => x.trim()); }
+}
+function kutuIcerik(u) {
+  const e = emojiler(u.emoji);
+  if (e.length) return `<span class="hz-emoji">${esc(e[0])}</span>${e[1] ? `<span class="hz-emoji2">${esc(e[1])}</span>` : ''}`;
+  if (u.resim) return `<img src="data:image/jpeg;base64,${esc(u.resim)}" alt="">`;
+  return `<span class="hz-emoji">${u.tip === 'icecek' ? '☕' : '🍽️'}</span>`;
+}
 const urunler = () => S.fit?.urunler || [];
 const fincan = () => S.fit?.fincanMl || 200;
 function baglam() {
@@ -376,6 +392,13 @@ async function urunEkleBugune(u) {
   const k = urunKalem(u);
   const ref = await V.ogunEkle({ tarih: bugun(), yemekler: [k], taban: [k], porsiyon: 'normal', toplam: toplamla([k]), kucukResim: null, kaynak: 'urun', metin: null, guven: 'yuksek', not: '' });
   toast(`${u.ad} eklendi (~${trSayi(k.kcal)} kcal)`, 'Geri al', () => V.ogunSil(ref.id), 5000);
+}
+
+function ipucuGoster(eklenen) {
+  const t = bugun();
+  const top = toplamla(gunlukOgunler(t).map((o) => o.toplam || {}));
+  const m = ogunSonrasiIpucu(top, H(), gunHedefi(t).hedef);
+  toast(`~${trSayi(eklenen.kcal)} kcal eklendi.${m ? ' ' + m : ''}`, null, null, m ? 9000 : 3500);
 }
 
 // ---------- Onay (tanıma sonrası) ----------
@@ -423,11 +446,13 @@ function onayBagla() {
     const o = S.onay;
     const yemekler = hesapla(o.yemekler, o.oranlar, o.porsiyon);
     const toplam = toplamla(yemekler);
+    const cift = ciftKayit(gunlukOgunler(bugun()), yemekler);
+    if (cift && !(await onayla(`${cift} son 30 dakikada zaten eklendi. Yine de ekleyeyim mi?`, 'Evet, ekle'))) return;
     S.onay = null; sekmeGit('bugun');
     try {
       await V.ogunEkle({ tarih: bugun(), yemekler, taban: o.yemekler, oranlar: o.oranlar, porsiyon: o.porsiyon, toplam, kucukResim: o.gorsel || null,
         kaynak: o.gorsel ? 'foto' : 'yazi', metin: o.metin || null, guven: o.guven, not: o.not || '' });
-      toast(`~${trSayi(toplam.kcal)} kcal eklendi`);
+      ipucuGoster(toplam);
     } catch (e) { console.error(e); toast('Kaydedilemedi, tekrar dene'); }
   };
 }
@@ -685,6 +710,7 @@ function urunFormHtml() {
     <form id="uf">
       <div class="kart">
         <div class="alan"><label>Adı</label><input name="ad" value="${esc(u.ad || '')}" placeholder="ör. Çay, Kremalı granül kahve" required></div>
+        <div class="alan"><label>Emoji (Bugün sayfasındaki kutu, ör. ☕🥛)</label><input name="emoji" value="${esc(u.emoji || '')}" placeholder="☕"></div>
         <div class="alan"><label>Türü</label><div class="seg" id="ut">${tb('icecek', 'İçecek')}${tb('yemek', 'Yiyecek')}</div></div>
         <div class="alan"><label>Bir seferde ne kadar? (${bir})${u.tip === 'icecek' && !u.elle ? ' — toz ise kaç gram koyuyorsun' : ''}</label><input name="porsiyon" inputmode="decimal" value="${v(u.porsiyon)}" required></div>
       </div>
@@ -712,7 +738,8 @@ function urunFormBagla() {
     e.preventDefault();
     const f = new FormData(e.target), u = S.urunTaslak;
     const al = (k) => sayiAl(f.get(k)) ?? 0;
-    const yeni = { ad: String(f.get('ad')).trim(), tip: u.tip, porsiyon: al('porsiyon'), ...(u.resim ? { resim: u.resim } : {}), ...(u.not ? { not: u.not } : {}) };
+    const em = String(f.get('emoji') || '').trim();
+    const yeni = { ad: String(f.get('ad')).trim(), tip: u.tip, porsiyon: al('porsiyon'), ...(em ? { emoji: em } : {}), ...(u.resim ? { resim: u.resim } : {}), ...(u.not ? { not: u.not } : {}) };
     if (u.elle) Object.assign(yeni, { birim: u.tip === 'icecek' ? 'ml' : 'g', porsiyonKcal: al('porsiyonKcal'), porsiyonP: al('porsiyonP'), porsiyonK: al('porsiyonK'), porsiyonY: al('porsiyonY') });
     else Object.assign(yeni, { birim: u.birim, kcal: al('kcal'), p: al('p'), k: al('k'), y: al('y') });
     if (!yeni.ad || !(yeni.porsiyon > 0)) { toast('Ad ve miktar gerekli'); return; }

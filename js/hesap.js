@@ -117,3 +117,26 @@ export function urunKalem(u) {
   const f = (u.porsiyon || 0) / 100;
   return { ad: u.ad, tip: u.tip || 'yemek', birim: u.birim || 'g', gram: u.porsiyon || 0, kcal: r(u.kcal * f), p: r(u.p * f), k: r(u.k * f), y: r(u.y * f), urun: true };
 }
+
+// Öğün kaydından sonra tek cümlelik yön gösterici (gün toplamı top, hedefler h, o günün kcal hedefi)
+export function ogunSonrasiIpucu(top, h, hedef) {
+  const yuzde = (a, b) => Math.round((a / Math.max(1, b)) * 100);
+  const kc = yuzde(top.kcal, hedef), kb = yuzde(top.k, h.karb), pr = yuzde(top.p, h.protein), yg = yuzde(top.y, h.yag);
+  if (top.kcal > hedef) return `Bugünkü hedefi ~${Math.round(top.kcal - hedef)} kcal aştın; bu fazla yarının hedefinden düşülecek. Bugün kalanı su, çay ya da sade kahveyle geçir.`;
+  if (kb - kc >= 20) return `Karbonhidratın %${kb} doldu ama kalorinin %${kc}'i gitti. Sonraki öğün protein ağırlıklı olsun: yumurta, tavuk, ton balığı, yoğurt, lor.`;
+  if (yg - kc >= 25) return `Yağın %${yg} doldu, kalorinin %${kc}'i. Sonraki öğünde kızartma, peynir ve sostan uzak dur; ızgara ve sebze seç.`;
+  if (kc >= 40 && kc - pr >= 25) return `Kalorinin %${kc}'i gitti ama protein %${pr}'de. Sonraki öğüne bir protein kaynağı ekle.`;
+  return null;
+}
+
+// Son 30 dakikada aynı adlı kalem eklenmiş mi? (çift kayıt uyarısı) → eşleşen ad ya da null
+export function ciftKayit(ogunler, yeniler, simdi = Date.now()) {
+  const kucuk = (s) => String(s).toLocaleLowerCase('tr-TR').trim();
+  const adlar = new Set(yeniler.map((y) => kucuk(y.ad)));
+  for (const o of ogunler) {
+    if (!(simdi - (o.zaman || 0) <= 30 * 60e3)) continue;
+    const es = (o.yemekler || []).find((y) => adlar.has(kucuk(y.ad)));
+    if (es) return es.ad;
+  }
+  return null;
+}

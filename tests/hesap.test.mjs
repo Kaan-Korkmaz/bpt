@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { haftaOzeti, urunKalem, kalemOranUygula, gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
+import { ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, kalemOranUygula, gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
 
 test('bmr erkek', () => assert.equal(bmr({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30 }), 1880));
 test('bmr kadin', () => assert.equal(bmr({ cinsiyet: 'kadin', kg: 70, cm: 165, yas: 30 }), 1420.25));
@@ -68,4 +68,15 @@ test('alt sınır elle 1200', () => assert.equal(hedefler({ cinsiyet: 'erkek', k
 test('haftalık açık özeti', () => {
   const o = haftaOzeti([{ tarih: '2026-11-30', alinan: 2056 }, { tarih: '2026-12-01', alinan: 1600 }], 2256, 1756);
   assert.deepEqual(o, { gun: 2, planlanan: 1000, verilen: 856, eksik: 144 });
+});
+test('ipucu: karbonhidrat erken doldu', () => {
+  const m = ogunSonrasiIpucu({ kcal: 600, p: 20, k: 110, y: 15 }, { kcal: 1700, protein: 150, karb: 165, yag: 47 }, 1700);
+  assert.match(m, /Karbonhidrat/); assert.match(m, /protein/i);
+});
+test('ipucu: hedef aşıldı', () => assert.match(ogunSonrasiIpucu({ kcal: 1800, p: 150, k: 150, y: 50 }, { kcal: 1700, protein: 150, karb: 165, yag: 47 }, 1700), /aştın/));
+test('ipucu: dengeli ise yok', () => assert.equal(ogunSonrasiIpucu({ kcal: 500, p: 45, k: 50, y: 14 }, { kcal: 1700, protein: 150, karb: 165, yag: 47 }, 1700), null));
+test('çift kayıt: 30 dk içinde aynı ad', () => {
+  const o = [{ zaman: 1000000, yemekler: [{ ad: 'Beyaz Peynir' }] }];
+  assert.equal(ciftKayit(o, [{ ad: 'beyaz peynir' }], 1000000 + 20 * 60e3), 'Beyaz Peynir');
+  assert.equal(ciftKayit(o, [{ ad: 'beyaz peynir' }], 1000000 + 40 * 60e3), null);
 });

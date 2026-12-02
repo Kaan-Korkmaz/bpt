@@ -65,3 +65,7 @@ export async function gunOzeti(tarih) {
   const s = await getDoc(doc(kol('gunler'), tarih));
   return s.exists() ? s.data() : null;
 }
+
+// ---------- Su (doc id = tarih, bardak sayısı) ----------
+export const suYaz = (tarih, bardak) => setDoc(doc(kol('su'), tarih), { tarih, bardak });
+export const suDinle = (cb) => onSnapshot(kol('su'), (s) => cb(Object.fromEntries(s.docs.map((d) => [d.id, d.data().bardak || 0]))));
