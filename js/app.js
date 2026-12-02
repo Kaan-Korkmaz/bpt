@@ -5,7 +5,7 @@ import { gorselHazirla } from './gorsel.js';
 import { bugununProgrami } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 
-const SURUM = '1.2.0';
+const SURUM = '1.2.1';
 
 // ---------- Durum ----------
 const S = {
@@ -42,6 +42,18 @@ function sheetAc(html, bagla) {
   bagla?.(s);
 }
 function sheetKapat() { $('#sheet').hidden = true; $('#sheet-arka').hidden = true; }
+// Silme / çıkış gibi geri alınamayan işlemlerden önce onay (tarayıcı alert'i yerine alt pencere)
+function onayla(soru, evet = 'Evet, sil') {
+  return new Promise((coz) => {
+    let bitti = false;
+    const sonuc = (v) => { if (bitti) return; bitti = true; sheetKapat(); coz(v); };
+    sheetAc(`<h3>${esc(soru)}</h3><div class="btn-satir" style="margin-top:6px"><button class="btn" id="onHayir">Vazgeç</button><button class="btn tehlike-dolu" id="onEvet">${esc(evet)}</button></div>`, (el) => {
+      el.querySelector('#onHayir').onclick = () => sonuc(false);
+      el.querySelector('#onEvet').onclick = () => sonuc(true);
+      $('#sheet-arka').onclick = () => sonuc(false);
+    });
+  });
+}
 
 const IK = {
   kamera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="4"/></svg>',
@@ -397,7 +409,7 @@ function ogunSheet(id) {
       await V.ogunGuncelle(id, { porsiyon: b.dataset.p, yemekler, toplam: toplamla(yemekler), taban });
       sheetKapat();
     }));
-    s.querySelector('#ss').onclick = async () => { await V.ogunSil(id); sheetKapat(); toast('Öğün silindi'); };
+    s.querySelector('#ss').onclick = async () => { if (!(await onayla('Bu öğün silinsin mi?'))) return; await V.ogunSil(id); toast('Öğün silindi'); };
   });
 }
 
@@ -469,6 +481,7 @@ function antrenmanBagla() {
   $('#ayarBtn').onclick = () => sekmeGit('ayar');
   $('#yap').onclick = async () => {
     const t = bugun(), yap = !S.antrenmanlar.includes(t);
+    if (!yap && !(await onayla('Bugünkü antrenman geri alınsın mı?', 'Evet, geri al'))) return;
     await V.antrenmanYaz(t, yap);
     if (yap) toast('Helal olsun 💪');
   };
@@ -564,7 +577,7 @@ function ayarBagla() {
     $('#ak').value = ''; document.activeElement?.blur();
     await V.profilYaz({ geminiAnahtar: k }); toast('Anahtar kaydedildi ✓');
   };
-  $('#cik').onclick = () => V.cikisYap();
+  $('#cik').onclick = async () => { if (await onayla('Çıkış yapılsın mı?', 'Evet, çıkış yap')) V.cikisYap(); };
 }
 
 // ---------- Claude Notları ----------
@@ -592,7 +605,7 @@ function claudeBagla() {
   if ($('#nv')) $('#nv').onclick = () => { S.cnDuz = null; ciz(true); };
   app.querySelectorAll('[data-tik]').forEach((b) => (b.onclick = () => V.profilYaz({ claudeNotlar: notlar().map((n) => (n.id === b.dataset.tik ? { ...n, yapildi: !n.yapildi } : n)) })));
   app.querySelectorAll('[data-duz]').forEach((b) => (b.onclick = () => { S.cnDuz = b.dataset.duz; ciz(true); $('#nm')?.focus(); }));
-  app.querySelectorAll('[data-sil]').forEach((b) => (b.onclick = () => V.profilYaz({ claudeNotlar: notlar().filter((n) => n.id !== b.dataset.sil) })));
+  app.querySelectorAll('[data-sil]').forEach((b) => (b.onclick = async () => { if (!(await onayla('Bu not silinsin mi?'))) return; V.profilYaz({ claudeNotlar: notlar().filter((n) => n.id !== b.dataset.sil) }); }));
 }
 
 // ---------- Güncelleme ----------

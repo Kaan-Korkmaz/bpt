@@ -191,3 +191,4 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .denge .d-satir.toplam { border-top: 1px solid var(--cizgi); margin-top: 4px; padding-top: 10px; font-weight: 700; }
 .denge .eksi { color: var(--k); }
 .denge .arti { color: var(--yesil); }
+.btn.tehlike-dolu { background: var(--kirmizi); color: #fff; }
