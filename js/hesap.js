@@ -90,8 +90,8 @@ export function trSayi(n, ondalik = 0) {
   return Number(n).toLocaleString('tr-TR', { minimumFractionDigits: ondalik, maximumFractionDigits: ondalik });
 }
 
-// Kullanıcının günü sabah 08:00'de başlar (yatış saati değişken) — 08:00 öncesi önceki güne yazılır
-export const GUN_BASI_SAAT = 8;
+// Kullanıcının günü sabah 06:00'da başlar (yatış saati değişken) — 06:00 öncesi önceki güne yazılır
+export const GUN_BASI_SAAT = 6;
 export function gunAnahtari(d = new Date()) {
   return tarihAnahtar(new Date(d.getTime() - GUN_BASI_SAAT * 3600e3));
 }

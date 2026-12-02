@@ -5,7 +5,7 @@ import { gorselHazirla } from './gorsel.js';
 import { bugununProgrami } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 
-const SURUM = '1.1.0';
+const SURUM = '1.2.0';
 
 // ---------- Durum ----------
 const S = {
@@ -18,7 +18,7 @@ const dinleyiciler = [];
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const bugun = () => gunAnahtari(new Date()); // gün sabah 08:00'de başlar
+const bugun = () => gunAnahtari(new Date()); // gün sabah 06:00'da başlar
 const gunKaydir = (t, n) => { const [y, a, g] = t.split('-').map(Number); return tarihAnahtar(new Date(y, a - 1, g + n, 12)); };
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const GUNLER = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -85,7 +85,7 @@ V.oturumDinle((u) => {
     if (ilk && !d.geminiAnahtar) V.anahtarKopyala(null);
     ciz();
   }));
-  dinleyiciler.push(V.ogunleriDinle(gunKaydir(bugun(), -60), (l) => { S.ogunler = l; S.yuklendi.ogun = true; ciz(); dunuOzetle(); }));
+  dinleyiciler.push(V.ogunleriDinle(gunKaydir(bugun(), -21), (l) => { S.ogunler = l; S.yuklendi.ogun = true; ciz(); dunuOzetle(); resimTemizle(); }));
   dinleyiciler.push(V.kilolariDinle((l) => { S.kilolar = l; ciz(); }));
   dinleyiciler.push(V.antrenmanlariDinle((l) => { S.antrenmanlar = l; ciz(); }));
 });
@@ -120,7 +120,7 @@ function ciz(zorla = false) {
   b();
   menuBagla();
 }
-function sekmeGit(s) { S.onceki = S.sekme; S.sekme = s; ciz(true); scrollTo(0, 0); }
+function sekmeGit(s) { if (s === 'bugun' && S.sekme === 'bugun') S.gun = null; S.onceki = S.sekme; S.sekme = s; ciz(true); scrollTo(0, 0); }
 
 function menuHtml() {
   const b = (id, ik, ad) => `<button data-sekme="${id}" class="${S.sekme === id ? 'secili' : ''}">${IK[ik]}${ad}</button>`;
@@ -234,34 +234,69 @@ function kocKart(oz, baslik, kapatId) {
     <p class="sayisal">${esc(oz.sayisal)}</p>${oz.metin ? `<p class="metin">${esc(oz.metin)}</p>` : ''}</div>`;
 }
 function bugunHtml() {
-  const t = bugun(), h = H();
+  const bg = bugun(), t = S.gun || bg, h = H();
+  const bugunMu = t === bg, yarinMi = t > bg;
   const ogunler = gunlukOgunler(t);
   const top = toplamla(ogunler.map((o) => o.toplam || {}));
   const { hedef, devir } = gunHedefi(t);
   const kalan = hedef - top.kcal;
-  const dun = gunKaydir(t, -1);
+  const yarin = gunHedefi(gunKaydir(t, 1));
+  const dun = gunKaydir(bg, -1);
   const dunOz = S.ozetler[dun];
-  const dunGoster = dunOz && yerel.al('bpt-kapat-' + dun) !== '1';
+  const dunGoster = bugunMu && dunOz && yerel.al('bpt-kapat-' + dun) !== '1';
+  const gunOz = !bugunMu && !yarinMi ? S.ozetler[t] : null;
   const sonKilo = S.kilolar.at(-1);
-  const tartiZamani = !sonKilo || sonKilo.tarih <= gunKaydir(t, -7);
-  return `<div class="sayfa cubuklu">
-    <div class="ust"><div><h1>Bugün</h1><div class="alt-baslik">${tarihYazi(t)}</div></div><button class="ikon-btn" id="ayarBtn" aria-label="Ayarlar">⚙️</button></div>
+  const tartiZamani = bugunMu && (!sonKilo || sonKilo.tarih <= gunKaydir(t, -7));
+  const baslik = bugunMu ? 'Bugün' : t === dun ? 'Dün' : t === gunKaydir(bg, 1) ? 'Yarın' : tarihYazi(t).split(' ').slice(0, 2).join(' ');
+  const geriOk = t > gunKaydir(bg, -21);
+  const gun = `<div class="gun-sec"><button class="ikon-btn" id="gGeri" ${geriOk ? '' : 'disabled'} aria-label="Önceki gün">‹</button>
+    <div class="gun-orta"><h1>${baslik}</h1><div class="alt-baslik">${tarihYazi(t)}</div></div>
+    <button class="ikon-btn" id="gIleri" ${yarinMi ? 'disabled' : ''} aria-label="Sonraki gün">›</button></div>`;
+  // Kalori dengesi: önceki günlerden gelen, bugün, sonraki güne geçen
+  const azalan = h.kcal - hedef;
+  const yarinaGecen = Math.min(yarin.devir, h.kcal - yarin.hedef); // sonraki günün hedefinden düşülecek toplam
+  const denge = `<div class="kart denge"><h2>Kalori dengesi</h2>
+    <div class="d-satir"><span>Normal hedefin</span><b>~${trSayi(h.kcal)}</b></div>
+    <div class="d-satir"><span>Önceki günlerden gelen fazla</span><b class="${azalan > 0 ? 'eksi' : ''}">${azalan > 0 ? '−' + trSayi(azalan) : '0'}</b></div>
+    <div class="d-satir toplam"><span>${bugunMu ? 'Bugünün hedefi' : 'O günün hedefi'}</span><b>~${trSayi(hedef)}</b></div>
+    ${!yarinMi ? `<div class="d-satir"><span>${bugunMu ? 'Şu ana kadar' : 'Alınan'}</span><b>~${trSayi(top.kcal)}</b></div>
+    <div class="d-satir"><span>${kalan < 0 ? 'Hedefi aştın' : bugunMu ? 'Kalan' : 'Hedefin altında'}</span><b class="${kalan < 0 ? 'eksi' : 'arti'}">${kalan < 0 ? '+' + trSayi(-kalan) : trSayi(kalan)}</b></div>
+    <div class="d-satir"><span>${bugunMu ? 'Yarının hedefinden düşülecek' : 'Ertesi güne düşülen'}</span><b class="${yarinaGecen > 0 ? 'eksi' : ''}">${yarinaGecen > 0 ? '−' + trSayi(yarinaGecen) : '0'}</b></div>
+    <p class="kucuk soluk" style="margin:8px 0 0">Fazla, 3 güne eşit bölünerek düşülür; hedef hiçbir gün ${trSayi(h.taban)} kcal altına inmez.</p>` : ''}
+    ${devir > 0 && h.kcal - devir < h.taban ? '<p class="kucuk" style="color:var(--k);margin:6px 0 0">Alt sınıra takıldı, fazlası düşülmedi.</p>' : ''}
+  </div>`;
+  if (yarinMi) return `<div class="sayfa">${gun}${denge}<div class="kart bos"><span class="buyuk-emoji">🌅</span>Yarın sabah 06:00'da başlar.</div></div>`;
+  return `<div class="sayfa ${bugunMu ? 'cubuklu' : ''}">
+    <div class="ust" style="margin-bottom:6px"><span></span><button class="ikon-btn" id="ayarBtn" aria-label="Ayarlar">⚙️</button></div>
+    ${gun}
     ${dunGoster ? kocKart(dunOz, 'Dünün koçu', dun) : ''}
+    ${gunOz ? kocKart(gunOz, 'Koçun yorumu') : ''}
     <div class="kart"><div class="ozet">${halka(kalan, hedef, top.kcal)}<div>
       ${makro('m-p', 'Protein', top.p, h.protein)}${makro('m-k', 'Karbonhidrat', top.k, h.karb)}${makro('m-y', 'Yağ', top.y, h.yag)}
       <div class="kucuk soluk" style="margin-top:8px">Hedef ~${trSayi(hedef)} · alınan ~${trSayi(top.kcal)}</div></div></div>
-      ${devir > 0 ? `<div class="devir">↩︎ Önceki günlerin fazlası: hedeften −${trSayi(h.kcal - hedef)} kcal${h.kcal - devir < h.taban ? ' (sağlıklı alt sınırda durdu)' : ''}</div>` : ''}
     </div>
+    ${denge}
     ${tartiZamani ? `<div class="kart"><h2>Tartıldın mı?</h2><form id="tf" class="btn-satir"><div class="alan" style="flex:1;margin:0"><input id="tk" inputmode="decimal" placeholder="${sonKilo ? trSayi(sonKilo.kg, 1) : 'kg'}"></div><button class="btn ana" style="flex:0 0 110px" type="submit">Kaydet</button></form></div>` : ''}
-    <div class="kart"><h2>Öğünler</h2>${ogunler.length ? ogunler.map(ogunSatir).join('') : `<div class="bos"><span class="buyuk-emoji">📷</span>Yediğin ya da içtiğin her şeyin fotoğrafını çek, gerisini ben hallederim.</div>`}</div>
-    <p class="soluk kucuk" style="text-align:center">Gün sabah 08:00'de yenilenir, dünün özeti o zaman gelir.</p>
+    <div class="kart"><h2>Öğünler</h2>${ogunler.length ? ogunler.map(ogunSatir).join('') : bugunMu ? `<div class="bos"><span class="buyuk-emoji">📷</span>Yediğin ya da içtiğin her şeyin fotoğrafını çek, gerisini ben hallederim.</div>` : '<div class="bos">Bu gün kayıt yok.</div>'}</div>
+    ${bugunMu ? `<p class="soluk kucuk" style="text-align:center">Gün sabah 06:00'da yenilenir, dünün özeti o zaman gelir.</p>` : `<button class="btn" id="gBugun">Bugüne dön</button>`}
   </div>
-  <div class="cubuk-alt"><form class="ic" id="yf"><button type="button" class="foto-btn" id="fotoBtn" aria-label="Fotoğraf çek">${IK.kamera}</button><input class="yaz" id="yazi" placeholder="ya da yaz: 2 şekerli çay" enterkeyhint="send" autocomplete="off"><button class="gonder" type="submit" aria-label="Gönder">↑</button></form></div>`;
+  ${bugunMu ? `<div class="cubuk-alt"><form class="ic" id="yf"><button type="button" class="foto-btn" id="fotoBtn" aria-label="Fotoğraf çek">${IK.kamera}</button><input class="yaz" id="yazi" placeholder="ya da yaz: 2 şekerli çay" enterkeyhint="send" autocomplete="off"><button class="gonder" type="submit" aria-label="Gönder">↑</button></form></div>` : ''}`;
+}
+function gunGit(n) {
+  const bg = bugun();
+  let t = gunKaydir(S.gun || bg, n);
+  if (t > gunKaydir(bg, 1)) t = gunKaydir(bg, 1);
+  S.gun = t === bg ? null : t;
+  ciz(true); scrollTo(0, 0);
+  if (t < bg && !S.ozetler[t]) V.gunOzeti(t).then((o) => { if (o) { S.ozetler[t] = o; ciz(); } }).catch(() => {});
 }
 function bugunBagla() {
-  $('#ayarBtn').onclick = () => sekmeGit('ayar');
-  $('#fotoBtn').onclick = () => { if (!anahtarVar()) return; const f = $('#foto'); f.value = ''; f.click(); };
-  $('#yf').onsubmit = (e) => { e.preventDefault(); const m = $('#yazi').value.trim(); if (!m || !anahtarVar()) return; $('#yazi').value = ''; $('#yazi').blur(); tanimla({ metin: m }); };
+  if ($('#ayarBtn')) $('#ayarBtn').onclick = () => sekmeGit('ayar');
+  $('#gGeri').onclick = () => gunGit(-1);
+  $('#gIleri').onclick = () => gunGit(1);
+  if ($('#gBugun')) $('#gBugun').onclick = () => { S.gun = null; ciz(true); scrollTo(0, 0); };
+  if ($('#fotoBtn')) $('#fotoBtn').onclick = () => { if (!anahtarVar()) return; const f = $('#foto'); f.value = ''; f.click(); };
+  if ($('#yf')) $('#yf').onsubmit = (e) => { e.preventDefault(); const m = $('#yazi').value.trim(); if (!m || !anahtarVar()) return; $('#yazi').value = ''; $('#yazi').blur(); tanimla({ metin: m }); };
   app.querySelectorAll('.ogun').forEach((b) => (b.onclick = () => ogunSheet(b.dataset.id)));
   app.querySelectorAll('[data-kapat]').forEach((b) => (b.onclick = () => { yerel.koy('bpt-kapat-' + b.dataset.kapat, '1'); ciz(true); }));
   if ($('#tf')) $('#tf').onsubmit = async (e) => {
@@ -271,6 +306,13 @@ function bugunBagla() {
     await V.kiloEkle(bugun(), kg); await V.profilYaz({ profil: { ...profil(), kg } });
     toast('Kaydedildi, hedeflerin yeni kilona göre güncellendi');
   };
+}
+// Küçük önizleme resimleri sadece bugün ve dün için tutulur; daha eskiler silinir (veri hafif kalsın)
+let temizlendi = false;
+function resimTemizle() {
+  if (temizlendi) return; temizlendi = true;
+  const sinir = gunKaydir(bugun(), -1);
+  for (const o of S.ogunler) if (o.kucukResim && o.tarih < sinir) V.ogunGuncelle(o.id, { kucukResim: null }).catch(() => {});
 }
 function anahtarVar() {
   if (S.fit?.geminiAnahtar) return true;
@@ -581,6 +623,6 @@ document.addEventListener('visibilitychange', () => {
 S.sonGun = bugun();
 setInterval(() => {
   if (S.sonGun === bugun()) return;
-  S.sonGun = bugun(); dunBakildi = false; dunuOzetle(); ciz();
+  S.sonGun = bugun(); S.gun = null; dunBakildi = false; dunuOzetle(); ciz();
 }, 60e3);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

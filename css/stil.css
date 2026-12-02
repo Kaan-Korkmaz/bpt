@@ -181,3 +181,13 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .giris p { color: var(--soluk); margin: 0 0 24px; }
 
 .ipucu { font-size: 12px; color: var(--vurgu); margin-top: 3px; line-height: 1.35; white-space: normal; }
+.gun-sec { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.gun-sec .gun-orta { text-align: center; flex: 1; }
+.gun-sec h1 { font-size: 24px; margin: 0; letter-spacing: -.02em; }
+.gun-sec .ikon-btn { font-size: 24px; }
+.ikon-btn:disabled { opacity: .3; }
+.denge .d-satir { display: flex; justify-content: space-between; padding: 6px 0; font-size: 15px; }
+.denge .d-satir b { font-variant-numeric: tabular-nums; }
+.denge .d-satir.toplam { border-top: 1px solid var(--cizgi); margin-top: 4px; padding-top: 10px; font-weight: 700; }
+.denge .eksi { color: var(--k); }
+.denge .arti { color: var(--yesil); }

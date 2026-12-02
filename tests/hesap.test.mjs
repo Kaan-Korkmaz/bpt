@@ -51,8 +51,8 @@ test('tarih anahtarı gece yarısı', () => assert.equal(tarihAnahtar(new Date(2
 test('trSayi binlik', () => assert.equal(trSayi(1756), '1.756'));
 test('profil eksik', () => assert.equal(profilTamam({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30 }), false));
 test('profil tam', () => assert.equal(profilTamam({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30, hedefKg: 78 }), true));
-test('gün 08:00da başlar: 07:59 önceki gün', () => assert.equal(gunAnahtari(new Date(2026, 11, 3, 7, 59)), '2026-12-02'));
-test('gün 08:00da başlar: 08:00 yeni gün', () => assert.equal(gunAnahtari(new Date(2026, 11, 3, 8, 0)), '2026-12-03'));
-test('gün 08:00: ay başı', () => assert.equal(gunAnahtari(new Date(2026, 11, 1, 2, 0)), '2026-11-30'));
+test('gün 06:00da başlar: 05:59 önceki gün', () => assert.equal(gunAnahtari(new Date(2026, 11, 3, 5, 59)), '2026-12-02'));
+test('gün 06:00da başlar: 06:00 yeni gün', () => assert.equal(gunAnahtari(new Date(2026, 11, 3, 6, 0)), '2026-12-03'));
+test('gün 06:00: ay başı', () => assert.equal(gunAnahtari(new Date(2026, 11, 1, 2, 0)), '2026-11-30'));
 test('porsiyon alternatifi de ölçekler', () => assert.equal(
   porsiyonUygula([{ ad: 'Kahve', gram: 200, kcal: 70, p: 4, k: 6, y: 3, alternatif: { ad: 'Sade', kcal: 10 } }], 1.3)[0].alternatif.kcal, 13));
