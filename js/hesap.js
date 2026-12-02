@@ -140,3 +140,12 @@ export function ciftKayit(ogunler, yeniler, simdi = Date.now()) {
   }
   return null;
 }
+
+// Tabaktaki tek bir kalemden "biraz daha aldım": tam kalem y'den (porsiyon uygulanmış, oran uygulanmamış)
+// miktar: 'kasik' (1 yemek kaşığı ~15 g), sayı (0.25 / 0.5 / 1 = aynısı kadar)
+export const KASIK_G = 15;
+export function ekKalem(y, miktar) {
+  const carpan = miktar === 'kasik' ? (y.gram > 0 ? Math.min(1, KASIK_G / y.gram) : 0.1) : miktar;
+  const r = porsiyonUygula([y], carpan)[0];
+  return { ...r, gram: miktar === 'kasik' && y.gram > 0 ? Math.min(KASIK_G, y.gram) : r.gram };
+}

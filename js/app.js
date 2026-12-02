@@ -1,12 +1,12 @@
 import * as V from './veri.js';
-import { ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, hedefler, porsiyonUygula, kalemOranUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
+import { ekKalem, ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, hedefler, porsiyonUygula, kalemOranUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
 import { yemekTani, kocMetni, etiketOku } from './gemini.js';
 import { gorselHazirla } from './gorsel.js';
 import { programGunu, seans, cezalar, seansYapildi, akisIlerle, testHaftasi, DINLENME_SN, SEANS_AD, FAZ_AD, TOPLAM_HAFTA } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 import { animSvg } from './animasyon.js';
 
-const SURUM = '1.12.2';
+const SURUM = '1.13.0';
 
 // ---------- Durum ----------
 const S = {
@@ -363,13 +363,19 @@ $('#foto').onchange = async (e) => {
 const ORANLAR = [[0.25, '¼'], [0.5, '½'], [0.75, '¾'], [1, 'Tamamı']];
 // taban (Gemini'nin tam miktar tahmini) → kalem oranları → porsiyon
 const hesapla = (taban, oranlar, porsiyon) => porsiyonUygula(kalemOranUygula(taban, oranlar || []), PORSIYON[porsiyon || 'normal']);
-function yemekSatir(y, i, oranlar) {
+// Öğün detayında tek kalemden "biraz daha aldım" (ayrı kayıt olarak bugüne eklenir)
+const EK_SECENEK = [['kasik', '1 kaşık'], [0.25, '¼'], [0.5, '½'], [1, 'Aynısı']];
+function ekSatir(y, i) {
+  const ic = y.tip === 'icecek';
+  return `<div class="oran ek"><span>${ic ? '＋ Daha içtim:' : '＋ Daha aldım:'}</span>${EK_SECENEK.filter(([v]) => !(ic && v === 'kasik')).map(([v, ad]) => `<button type="button" data-ek="${i}" data-m="${v}">${ad}</button>`).join('')}</div>`;
+}
+function yemekSatir(y, i, oranlar, ek) {
   const a = y.alternatif && y.kcal - y.alternatif.kcal >= 5
     ? `<div class="ipucu">💡 ${esc(y.alternatif.ad)} olsaydı ~${trSayi(y.alternatif.kcal)} kcal, ~${trSayi(y.kcal - y.alternatif.kcal)} kcal daha az</div>` : '';
   const birim = y.birim || (y.tip === 'icecek' ? 'ml' : 'g');
   const oran = oranlar ? (oranlar[i] ?? 1) : null;
   const secici = oranlar ? `<div class="oran"><span>${y.tip === 'icecek' ? 'Ne kadar içtin?' : 'Ne kadar yedin?'}</span>${ORANLAR.map(([v, ad]) => `<button type="button" data-i="${i}" data-o="${v}" class="${oran === v ? 'secili' : ''}">${ad}</button>`).join('')}</div>` : '';
-  return `<div class="yemek-satir"><div style="flex:1;min-width:0"><div>${esc(y.ad)}</div><div class="mk">~${y.gram} ${birim} · P ${y.p} · K ${y.k} · Y ${y.y}</div>${a}${secici}</div><b>~${trSayi(y.kcal)}</b></div>`;
+  return `<div class="yemek-satir"><div style="flex:1;min-width:0"><div>${esc(y.ad)}</div><div class="mk">~${y.gram} ${birim} · P ${y.p} · K ${y.k} · Y ${y.y}</div>${a}${secici}${ek ? ekSatir(y, i) : ''}</div><b>~${trSayi(y.kcal)}</b></div>`;
 }
 
 // ---------- Ürünler / fincan ----------
@@ -467,7 +473,7 @@ function ogunSheet(id) {
   const taban = o.taban || o.yemekler;
   const pb = (k, ad) => `<button type="button" data-p="${k}" class="${(o.porsiyon || 'normal') === k ? 'secili' : ''}">${ad}</button>`;
   sheetAc(`<h3>${saatYazi(o.zaman)} · ~${trSayi(o.toplam?.kcal || 0)} kcal</h3>
-    ${o.yemekler.map((y, i) => yemekSatir(y, i, o.oranlar || [])).join('')}
+    ${o.yemekler.map((y, i) => yemekSatir(y, i, o.oranlar || [], true)).join('')}
     <div class="alan" style="margin-top:12px"><label>Genel porsiyon</label><div class="seg" id="sp">${pb('kucuk', 'Küçük')}${pb('normal', 'Normal')}${pb('buyuk', 'Büyük')}</div></div>
     <button class="btn ana" id="st" style="margin-bottom:10px">↻ Bunu tekrar ${o.yemekler.every((y) => y.tip === 'icecek') ? 'içtim' : 'yedim'}</button>
     <button class="btn tehlike" id="ss">Öğünü sil</button>`, (s) => {
@@ -481,6 +487,17 @@ function ogunSheet(id) {
       const yemekler = hesapla(taban, oranlar, o.porsiyon);
       await V.ogunGuncelle(id, { oranlar, yemekler, toplam: toplamla(yemekler), taban });
       ogunSheet(id);
+    }));
+    s.querySelectorAll('[data-ek]').forEach((b) => (b.onclick = async () => {
+      const i = +b.dataset.ek, m = b.dataset.m === 'kasik' ? 'kasik' : +b.dataset.m;
+      const tam = porsiyonUygula([taban[i]], PORSIYON[o.porsiyon || 'normal'])[0];
+      const k = ekKalem(tam, m);
+      sheetKapat();
+      try {
+        const ref = await V.ogunEkle({ tarih: bugun(), yemekler: [k], taban: [k], porsiyon: 'normal', toplam: toplamla([k]), kucukResim: null, kaynak: 'ek', metin: null, guven: o.guven || 'orta', not: '' });
+        S.gun = null; sekmeGit('bugun');
+        toast(`${k.ad} +${m === 'kasik' ? '1 kaşık' : b.textContent} eklendi (~${trSayi(k.kcal)} kcal)`, 'Geri al', () => V.ogunSil(ref.id), 5000);
+      } catch (e) { console.error(e); toast('Kaydedilemedi, tekrar dene'); }
     }));
     s.querySelector('#st').onclick = async () => {
       sheetKapat();

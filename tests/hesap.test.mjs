@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, kalemOranUygula, gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
+import { ekKalem, ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, kalemOranUygula, gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
 
 test('bmr erkek', () => assert.equal(bmr({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30 }), 1880));
 test('bmr kadin', () => assert.equal(bmr({ cinsiyet: 'kadin', kg: 70, cm: 165, yas: 30 }), 1420.25));
@@ -79,4 +79,11 @@ test('çift kayıt: 30 dk içinde aynı ad', () => {
   const o = [{ zaman: 1000000, yemekler: [{ ad: 'Beyaz Peynir' }] }];
   assert.equal(ciftKayit(o, [{ ad: 'beyaz peynir' }], 1000000 + 20 * 60e3), 'Beyaz Peynir');
   assert.equal(ciftKayit(o, [{ ad: 'beyaz peynir' }], 1000000 + 40 * 60e3), null);
+});
+test('ek kalem: 1 kaşık ve yarım', () => {
+  const y = { ad: 'Bulgur salatası', gram: 150, kcal: 240, p: 6, k: 36, y: 8 };
+  const k = ekKalem(y, 'kasik');
+  assert.equal(k.gram, 15); assert.equal(k.kcal, 24); assert.equal(k.ad, 'Bulgur salatası');
+  assert.equal(ekKalem(y, 0.5).kcal, 120);
+  assert.equal(ekKalem(y, 1).kcal, 240);
 });
