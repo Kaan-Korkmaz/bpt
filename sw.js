@@ -1,5 +1,5 @@
 // BPT service worker — ağ öncelikli, çevrimdışıysa önbellek
-const SURUM = 'bpt-v14';
+const SURUM = 'bpt-v15';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {

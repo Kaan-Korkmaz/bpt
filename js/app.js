@@ -4,8 +4,9 @@ import { yemekTani, kocMetni, etiketOku } from './gemini.js';
 import { gorselHazirla } from './gorsel.js';
 import { programGunu, seans, cezalar, seansYapildi, akisIlerle, DINLENME_SN, SEANS_AD, FAZ_AD, TOPLAM_HAFTA } from './program.js';
 import { kiloGrafigi } from './grafik.js';
+import { animSvg } from './animasyon.js';
 
-const SURUM = '1.9.1';
+const SURUM = '1.10.0';
 
 // ---------- Durum ----------
 const S = {
@@ -544,7 +545,7 @@ const gunTamam = (g) => seansYapildi(S.antrenmanlar[g], 'ogle') && seansYapildi(
 function hareketHtml(h, i) {
   const m = h.birim === 'sn' ? `${h.miktar} sn` : `${h.miktar} tekrar${h.tek ? ' (her taraf)' : ''}`;
   return `<details class="hareket"><summary><span class="no">${i + 1}</span><div><div class="ad">${esc(h.ad)}</div><div class="soluk kucuk">${m}</div></div><span class="ok-ac">›</span></summary>
-    <p class="nasil">${esc(h.nasil)}</p><a class="btn ince" href="${esc(h.video)}" target="_blank" rel="noopener">▶ Videoyu izle</a></details>`;
+    ${animSvg(h.anim, 'kucuk-anim')}<p class="nasil">${esc(h.nasil)}</p><a class="btn ince" href="${esc(h.video)}" target="_blank" rel="noopener">▶ Videoyu izle</a></details>`;
 }
 function seansKart(baslik, s, yapildi, id) {
   return `<div class="kart seans ${yapildi ? 'tamam' : ''}"><h2>${esc(baslik)} · ${s.tur} tur</h2>
@@ -662,7 +663,7 @@ function akisHtml() {
   const miktar = h.birim === 'sn' ? `${h.miktar} saniye` : `${h.miktar} tekrar${h.tek ? '<small>her kol / bacak için</small>' : ''}`;
   const sonraki = a.i < n - 1 ? p.hareketler[a.i + 1].ad : a.tur < p.tur ? 'Dinlenme' : 'Bitiş';
   return `<div class="sayfa akis">${ilerleme}
-    <div class="akis-hareket"><p class="soluk">${a.i + 1}. hareket</p><h1>${esc(h.ad)}</h1><div class="akis-miktar">${miktar}</div>
+    <div class="akis-hareket">${animSvg(h.anim, 'buyuk-anim')}<p class="soluk">${a.i + 1}. hareket</p><h1>${esc(h.ad)}</h1><div class="akis-miktar">${miktar}</div>
       <p class="nasil">${esc(h.nasil)}</p>
       <a class="btn ince" href="${esc(h.video)}" target="_blank" rel="noopener">▶ Nasıl yapılır videosu</a></div>
     ${h.birim === 'sn' ? (a.bitis ? `<div class="sayac-halka" id="halkaSayac"><span id="sayac">${h.miktar}</span></div>` : `<button class="btn ana akis-buyuk" id="akisSure">⏱ ${h.miktar} sn başlat</button>`) : `<button class="btn ana akis-buyuk" id="akisYaptim">✓ Yaptım</button>`}

@@ -264,3 +264,11 @@ details.hareket a.btn { margin: 0 0 12px 44px; width: auto; padding: 0 14px; tex
 .sayac-halka::before { content: ''; position: absolute; inset: 14px; border-radius: 50%; background: var(--zemin); }
 .sayac-halka span { position: relative; font-size: 64px; font-weight: 800; font-variant-numeric: tabular-nums; }
 div.btn.yapildi { cursor: default; margin-top: 12px; }
+.anim { display: block; background: var(--kart2); border-radius: 14px; }
+.anim .govde line { stroke: var(--yazi); stroke-width: 3.2; stroke-linecap: round; }
+.anim .bas { fill: var(--yazi); }
+.anim .db { fill: var(--vurgu); }
+.anim .zemin { stroke: var(--cizgi); stroke-width: 2; }
+.anim .es { stroke: #4a5160; stroke-width: 3; fill: none; stroke-linecap: round; }
+.anim.buyuk-anim { width: 100%; max-width: 320px; margin: 0 auto 12px; aspect-ratio: 1.2; }
+.anim.kucuk-anim { width: calc(100% - 44px); max-width: 220px; margin: 0 0 10px 44px; aspect-ratio: 1.2; }

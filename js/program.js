@@ -22,6 +22,9 @@ const H = {
   caprazUzanma: { ad: 'Sırtüstü çapraz uzanma', miktar: [8, 10, 10], artis: 1, birim: 'tekrar', tek: true, nasil: 'Sırtüstü, kollar tavana, dizler 90°. Belini yere bastır; sağ kol ve sol bacağı yavaşça yere doğru uzat, geri gel, diğer taraf.', video: yt('dead bug egzersizi nasıl yapılır') },
 };
 
+// 4. aydan (faz 3) itibaren tek kol / tek bacak versiyonlarının animasyonları
+const ANIM3 = { sinav: 'sinavYuksek', comelme: 'bulgarian', duzBacakEgilme: 'tekBacakEgilme', kalcaKoprusu: 'tekBacakKopru' };
+
 const SEANSLAR = {
   A: { ogle: ['gogusItis', 'tekKolCekis', 'omuzItis'], aksam: ['comelme', 'duzBacakEgilme', 'plank'] },
   B: { ogle: ['sinav', 'yanaKaldirma', 'kolBukme'], aksam: ['geriAdim', 'kalcaKoprusu', 'caprazUzanma'] },
@@ -52,7 +55,7 @@ export function programGunu(tarih, baslangic) {
 export function seans(faz, hafta, tip, ad) {
   const fazHafta = Math.max(0, hafta - FAZ_BAS[faz]);
   const tur = faz === 3 && hafta >= 20 ? 4 : TUR[faz];
-  const hareketler = SEANSLAR[tip][ad].map((k) => ({ ...H[k], miktar: H[k].miktar[faz - 1] + fazHafta * H[k].artis }));
+  const hareketler = SEANSLAR[tip][ad].map((k) => ({ ...H[k], anim: faz === 3 && ANIM3[k] ? ANIM3[k] : k, miktar: H[k].miktar[faz - 1] + fazHafta * H[k].artis }));
   return { tur, hareketler, not: FAZ_NOT[faz] };
 }
 
