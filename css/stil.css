@@ -179,3 +179,5 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .giris .logo { width: 84px; height: 84px; border-radius: 20px; margin-bottom: 18px; }
 .giris h1 { font-size: 30px; margin: 0 0 4px; }
 .giris p { color: var(--soluk); margin: 0 0 24px; }
+
+.ipucu { font-size: 12px; color: var(--vurgu); margin-top: 3px; line-height: 1.35; white-space: normal; }

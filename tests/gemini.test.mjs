@@ -10,3 +10,8 @@ test('null girdi', () => assert.deepEqual(yemekCoz(null).yemekler, []));
 test('adsız yemek atılır', () => assert.equal(yemekCoz({ yemekler: [{ kcal: 100 }] }).yemekler.length, 0));
 test('geçersiz güven orta olur', () => assert.equal(yemekCoz({ guven: '?' }).guven, 'orta'));
 test('binlik nokta', () => assert.equal(yemekCoz({ yemekler: [{ ad: 'Pizza', kcal: '1.250 kcal' }] }).yemekler[0].kcal, 1250));
+test('alternatif çözülür', () => {
+  const y = yemekCoz({ yemekler: [{ ad: 'Sütlü kahve', kcal: 70, alternatif: { ad: 'Sade filtre kahve', kcal: '2' } }] }).yemekler[0];
+  assert.deepEqual(y.alternatif, { ad: 'Sade filtre kahve', kcal: 2 });
+});
+test('daha kalorili alternatif atılır', () => assert.equal(yemekCoz({ yemekler: [{ ad: 'X', kcal: 50, alternatif: { ad: 'Y', kcal: 60 } }] }).yemekler[0].alternatif, undefined));

@@ -15,7 +15,12 @@ export function yemekCoz(ham) {
   const v = ham && typeof ham === 'object' ? ham : {};
   const yemekler = (Array.isArray(v.yemekler) ? v.yemekler : [])
     .filter((y) => y && typeof y.ad === 'string' && y.ad.trim())
-    .map((y) => ({ ad: y.ad.trim(), gram: num(y.gram), kcal: num(y.kcal), p: num(y.p), k: num(y.k), y: num(y.y) }))
+    .map((y) => {
+      const r = { ad: y.ad.trim(), gram: num(y.gram), kcal: num(y.kcal), p: num(y.p), k: num(y.k), y: num(y.y) };
+      const al = y.alternatif;
+      if (al && typeof al.ad === 'string' && al.ad.trim() && num(al.kcal) < r.kcal) r.alternatif = { ad: al.ad.trim(), kcal: num(al.kcal) };
+      return r;
+    })
     .slice(0, 20);
   const guven = ['yuksek', 'orta', 'dusuk'].includes(v.guven) ? v.guven : 'orta';
   return { yemekler, guven, not: typeof v.not === 'string' ? v.not.trim() : '' };
@@ -50,8 +55,9 @@ const TANI = `Sen bir diyetisyensin. Verilen fotoğraftaki ya da metindeki her y
 Her biri için: Türkçe kısa ad, tahmini gram (içecekte ml), kcal, protein (p), karbonhidrat (k), yağ (y) gram olarak.
 Görünmeyen yağı, şekeri, sosu, ekmeği dahil et. Türkiye'deki tipik porsiyonları esas al. Tabakta/ambalajda görünen miktara göre ölçekle.
 Emin değilsen guven "dusuk" yap ve "not" alanına kısa sebep yaz (ör. "sosun miktarı belli değil"). Emin isen "yuksek", arada "orta".
+Her kalem için, AYNI şeyin daha hafif ama gerçekçi bir versiyonu varsa "alternatif" ver (ör. sütlü kahve → sade filtre kahve ~2 kcal; şekerli çay → şekersiz çay; kızartma → ızgara; tam yağlı → light). Ad kısa, kcal aynı miktar için. Anlamlı bir hafif versiyon yoksa alternatif alanını koyma.
 Yiyecek/içecek yoksa {"yemekler":[]} döndür.
-Sadece şu JSON: {"yemekler":[{"ad":"","gram":0,"kcal":0,"p":0,"k":0,"y":0}],"guven":"orta","not":""}`;
+Sadece şu JSON: {"yemekler":[{"ad":"","gram":0,"kcal":0,"p":0,"k":0,"y":0,"alternatif":{"ad":"","kcal":0}}],"guven":"orta","not":""}`;
 
 export async function yemekTani({ anahtar, gorsel, metin }) {
   const parts = [{ text: TANI }];

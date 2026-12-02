@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
+import { gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
 
 test('bmr erkek', () => assert.equal(bmr({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30 }), 1880));
 test('bmr kadin', () => assert.equal(bmr({ cinsiyet: 'kadin', kg: 70, cm: 165, yas: 30 }), 1420.25));
@@ -51,3 +51,8 @@ test('tarih anahtarı gece yarısı', () => assert.equal(tarihAnahtar(new Date(2
 test('trSayi binlik', () => assert.equal(trSayi(1756), '1.756'));
 test('profil eksik', () => assert.equal(profilTamam({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30 }), false));
 test('profil tam', () => assert.equal(profilTamam({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30, hedefKg: 78 }), true));
+test('gün 08:00da başlar: 07:59 önceki gün', () => assert.equal(gunAnahtari(new Date(2026, 11, 3, 7, 59)), '2026-12-02'));
+test('gün 08:00da başlar: 08:00 yeni gün', () => assert.equal(gunAnahtari(new Date(2026, 11, 3, 8, 0)), '2026-12-03'));
+test('gün 08:00: ay başı', () => assert.equal(gunAnahtari(new Date(2026, 11, 1, 2, 0)), '2026-11-30'));
+test('porsiyon alternatifi de ölçekler', () => assert.equal(
+  porsiyonUygula([{ ad: 'Kahve', gram: 200, kcal: 70, p: 4, k: 6, y: 3, alternatif: { ad: 'Sade', kcal: 10 } }], 1.3)[0].alternatif.kcal, 13));

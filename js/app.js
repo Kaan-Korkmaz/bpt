@@ -1,11 +1,11 @@
 import * as V from './veri.js';
-import { hedefler, porsiyonUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
+import { hedefler, porsiyonUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
 import { yemekTani, kocMetni } from './gemini.js';
 import { gorselHazirla } from './gorsel.js';
 import { bugununProgrami } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 
-const SURUM = '1.0.2';
+const SURUM = '1.1.0';
 
 // ---------- Durum ----------
 const S = {
@@ -18,7 +18,7 @@ const dinleyiciler = [];
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const bugun = () => tarihAnahtar(new Date());
+const bugun = () => gunAnahtari(new Date()); // gün sabah 08:00'de başlar
 const gunKaydir = (t, n) => { const [y, a, g] = t.split('-').map(Number); return tarihAnahtar(new Date(y, a - 1, g + n, 12)); };
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const GUNLER = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -45,7 +45,7 @@ function sheetKapat() { $('#sheet').hidden = true; $('#sheet-arka').hidden = tru
 
 const IK = {
   kamera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="4"/></svg>',
-  bugun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="5"/></svg>',
+  ev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>',
   dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>',
   grafik: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>',
 };
@@ -66,7 +66,7 @@ function gunHedefi(t) {
 }
 function kocVerisi(t) {
   const ogunler = gunlukOgunler(t);
-  const kalemler = ogunler.flatMap((o) => (o.yemekler || []).map((y, i) => ({ id: `${o.id}:${i}`, ad: y.ad, kcal: y.kcal })));
+  const kalemler = ogunler.flatMap((o) => (o.yemekler || []).map((y, i) => ({ id: `${o.id}:${i}`, ad: y.ad, kcal: y.kcal, alternatif: y.alternatif || null })));
   const { hedef, devir } = gunHedefi(t);
   const k = kocHesap(kalemler, hedef);
   const top = toplamla(ogunler.map((o) => o.toplam || {}));
@@ -124,7 +124,7 @@ function sekmeGit(s) { S.onceki = S.sekme; S.sekme = s; ciz(true); scrollTo(0, 0
 
 function menuHtml() {
   const b = (id, ik, ad) => `<button data-sekme="${id}" class="${S.sekme === id ? 'secili' : ''}">${IK[ik]}${ad}</button>`;
-  return `<nav class="menu">${b('bugun', 'bugun', 'Bugün')}${b('antrenman', 'dumbbell', 'Antrenman')}${b('gelisim', 'grafik', 'Gelişim')}</nav>`;
+  return `<nav class="menu">${b('antrenman', 'dumbbell', 'Antrenman')}${b('bugun', 'ev', 'Bugün')}${b('gelisim', 'grafik', 'Gelişim')}</nav>`;
 }
 function menuBagla() { app.querySelectorAll('.menu button').forEach((b) => (b.onclick = () => sekmeGit(b.dataset.sekme))); }
 
@@ -223,7 +223,10 @@ function makro(sinif, ad, al, hedef) {
 function ogunSatir(o) {
   const ad = (o.yemekler || []).map((y) => y.ad).join(', ') || 'Öğün';
   const img = o.kucukResim ? `<img src="data:image/jpeg;base64,${esc(o.kucukResim)}" alt="">` : '<span class="yer">🍽️</span>';
-  return `<button class="ogun" data-id="${o.id}">${img}<div class="bilgi"><div class="ad">${esc(ad)}</div><div class="ic">${saatYazi(o.zaman)} · P ${Math.round(o.toplam?.p || 0)} · K ${Math.round(o.toplam?.k || 0)} · Y ${Math.round(o.toplam?.y || 0)}</div></div><span class="kcal">~${trSayi(o.toplam?.kcal || 0)}</span></button>`;
+  const alt = (o.yemekler || []).filter((y) => y.alternatif);
+  const tasarruf = alt.reduce((t, y) => t + (y.kcal - y.alternatif.kcal), 0);
+  const ipucu = tasarruf >= 10 ? `<div class="ipucu">💡 ${alt.map((y) => esc(y.alternatif.ad)).join(', ')} olsaydı ~${trSayi(tasarruf)} kcal daha az</div>` : '';
+  return `<button class="ogun" data-id="${o.id}">${img}<div class="bilgi"><div class="ad">${esc(ad)}</div><div class="ic">${saatYazi(o.zaman)} · P ${Math.round(o.toplam?.p || 0)} · K ${Math.round(o.toplam?.k || 0)} · Y ${Math.round(o.toplam?.y || 0)}</div>${ipucu}</div><span class="kcal">~${trSayi(o.toplam?.kcal || 0)}</span></button>`;
 }
 function kocKart(oz, baslik, kapatId) {
   if (!oz) return '';
@@ -239,7 +242,6 @@ function bugunHtml() {
   const dun = gunKaydir(t, -1);
   const dunOz = S.ozetler[dun];
   const dunGoster = dunOz && yerel.al('bpt-kapat-' + dun) !== '1';
-  const bugunOz = S.ozetler[t];
   const sonKilo = S.kilolar.at(-1);
   const tartiZamani = !sonKilo || sonKilo.tarih <= gunKaydir(t, -7);
   return `<div class="sayfa cubuklu">
@@ -252,8 +254,7 @@ function bugunHtml() {
     </div>
     ${tartiZamani ? `<div class="kart"><h2>Tartıldın mı?</h2><form id="tf" class="btn-satir"><div class="alan" style="flex:1;margin:0"><input id="tk" inputmode="decimal" placeholder="${sonKilo ? trSayi(sonKilo.kg, 1) : 'kg'}"></div><button class="btn ana" style="flex:0 0 110px" type="submit">Kaydet</button></form></div>` : ''}
     <div class="kart"><h2>Öğünler</h2>${ogunler.length ? ogunler.map(ogunSatir).join('') : `<div class="bos"><span class="buyuk-emoji">📷</span>Yediğin ya da içtiğin her şeyin fotoğrafını çek, gerisini ben hallederim.</div>`}</div>
-    ${bugunOz ? kocKart(bugunOz, 'Günün özeti') : ''}
-    ${ogunler.length ? `<button class="btn" id="bitir">${bugunOz ? '↻ Özeti yenile' : '🌙 Günü bitir'}</button>` : ''}
+    <p class="soluk kucuk" style="text-align:center">Gün sabah 08:00'de yenilenir, dünün özeti o zaman gelir.</p>
   </div>
   <div class="cubuk-alt"><form class="ic" id="yf"><button type="button" class="foto-btn" id="fotoBtn" aria-label="Fotoğraf çek">${IK.kamera}</button><input class="yaz" id="yazi" placeholder="ya da yaz: 2 şekerli çay" enterkeyhint="send" autocomplete="off"><button class="gonder" type="submit" aria-label="Gönder">↑</button></form></div>`;
 }
@@ -263,7 +264,6 @@ function bugunBagla() {
   $('#yf').onsubmit = (e) => { e.preventDefault(); const m = $('#yazi').value.trim(); if (!m || !anahtarVar()) return; $('#yazi').value = ''; $('#yazi').blur(); tanimla({ metin: m }); };
   app.querySelectorAll('.ogun').forEach((b) => (b.onclick = () => ogunSheet(b.dataset.id)));
   app.querySelectorAll('[data-kapat]').forEach((b) => (b.onclick = () => { yerel.koy('bpt-kapat-' + b.dataset.kapat, '1'); ciz(true); }));
-  if ($('#bitir')) $('#bitir').onclick = () => ozetUret(bugun(), true);
   if ($('#tf')) $('#tf').onsubmit = async (e) => {
     e.preventDefault(); const kg = sayiAl($('#tk').value);
     if (!kg || kg < 30 || kg > 300) { toast('Geçerli bir kilo yaz'); return; }
@@ -282,6 +282,12 @@ $('#foto').onchange = async (e) => {
   try { const g = await gorselHazirla(file); tanimla({ gorsel: g.buyuk, kucuk: g.kucuk }); }
   catch (err) { console.error(err); toast('Fotoğraf açılamadı, tekrar dene'); }
 };
+
+function yemekSatir(y) {
+  const a = y.alternatif && y.kcal - y.alternatif.kcal >= 5
+    ? `<div class="ipucu">💡 ${esc(y.alternatif.ad)} olsaydı ~${trSayi(y.alternatif.kcal)} kcal, ~${trSayi(y.kcal - y.alternatif.kcal)} kcal daha az</div>` : '';
+  return `<div class="yemek-satir"><div><div>${esc(y.ad)}</div><div class="mk">~${y.gram} g · P ${y.p} · K ${y.k} · Y ${y.y}</div>${a}</div><b>~${trSayi(y.kcal)}</b></div>`;
+}
 
 // ---------- Onay (tanıma sonrası) ----------
 async function tanimla({ gorsel, kucuk, metin }) {
@@ -313,7 +319,7 @@ function onayHtml() {
     <div class="ust"><h1>Bu mu?</h1>${o.metin ? `<span class="soluk kucuk">“${esc(o.metin)}”</span>` : ''}</div>
     ${resim}
     ${o.guven === 'dusuk' ? `<div class="uyari">⚠️ Tahmin zayıf${o.not ? ': ' + esc(o.not) : ''}</div>` : ''}
-    <div class="kart">${yemekler.map((y) => `<div class="yemek-satir"><div><div>${esc(y.ad)}</div><div class="mk">~${y.gram} g · P ${y.p} · K ${y.k} · Y ${y.y}</div></div><b>~${trSayi(y.kcal)}</b></div>`).join('')}
+    <div class="kart">${yemekler.map(yemekSatir).join('')}
       <div class="toplam-satir"><span>Toplam</span><span>~${trSayi(t.kcal)} kcal</span></div></div>
     <div class="kart"><h2>Porsiyon</h2><div class="seg" id="ps">${pb('kucuk', 'Küçük')}${pb('normal', 'Normal')}${pb('buyuk', 'Büyük')}</div></div>
     <div class="btn-satir"><button class="btn" id="oi">İptal</button><button class="btn ana" id="ok">Kaydet</button></div>
@@ -341,7 +347,7 @@ function ogunSheet(id) {
   const taban = o.taban || o.yemekler;
   const pb = (k, ad) => `<button type="button" data-p="${k}" class="${(o.porsiyon || 'normal') === k ? 'secili' : ''}">${ad}</button>`;
   sheetAc(`<h3>${saatYazi(o.zaman)} · ~${trSayi(o.toplam?.kcal || 0)} kcal</h3>
-    ${o.yemekler.map((y) => `<div class="yemek-satir"><div><div>${esc(y.ad)}</div><div class="mk">~${y.gram} g · P ${y.p} · K ${y.k} · Y ${y.y}</div></div><b>~${trSayi(y.kcal)}</b></div>`).join('')}
+    ${o.yemekler.map(yemekSatir).join('')}
     <div class="alan" style="margin-top:12px"><label>Porsiyon</label><div class="seg" id="sp">${pb('kucuk', 'Küçük')}${pb('normal', 'Normal')}${pb('buyuk', 'Büyük')}</div></div>
     <button class="btn tehlike" id="ss">Öğünü sil</button>`, (s) => {
     s.querySelectorAll('#sp button').forEach((b) => (b.onclick = async () => {
@@ -378,7 +384,7 @@ async function ozetUret(t, elle = false) {
   S.ozetler[t] = oz; ciz(true);
   if (elle) toast('Koç yorum yazıyor…');
   try {
-    if (S.fit?.geminiAnahtar) oz.metin = (await kocMetni({ anahtar: S.fit.geminiAnahtar, ozet: { hedef: k.hedef, alinan: k.alinan, fark: k.fark, oneri: k.oneri, protein: k.protein, yenenler: k.kalemler.map((x) => `${x.ad} ~${x.kcal}`) } })).trim();
+    if (S.fit?.geminiAnahtar) oz.metin = (await kocMetni({ anahtar: S.fit.geminiAnahtar, ozet: { hedef: k.hedef, alinan: k.alinan, fark: k.fark, oneri: k.oneri, protein: k.protein, yenenler: k.kalemler.map((x) => `${x.ad} ~${x.kcal}${x.alternatif ? ` (hafifi: ${x.alternatif.ad} ~${x.alternatif.kcal})` : ''}`) } })).trim();
   } catch (e) { console.warn('Koç metni alınamadı', e); }
   S.ozetler[t] = oz;
   await V.gunOzetiYaz(t, oz);
@@ -573,4 +579,8 @@ document.addEventListener('visibilitychange', () => {
   S.sonGun = bugun(); ciz();
 });
 S.sonGun = bugun();
+setInterval(() => {
+  if (S.sonGun === bugun()) return;
+  S.sonGun = bugun(); dunBakildi = false; dunuOzetle(); ciz();
+}, 60e3);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

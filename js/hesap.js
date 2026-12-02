@@ -29,7 +29,11 @@ export function hedefler(p, elle = {}) {
 
 const r1 = (x) => Math.round(x);
 export function porsiyonUygula(yemekler, carpan) {
-  return yemekler.map((y) => ({ ...y, gram: r1((y.gram || 0) * carpan), kcal: r1(y.kcal * carpan), p: r1(y.p * carpan), k: r1(y.k * carpan), y: r1(y.y * carpan) }));
+  return yemekler.map((y) => {
+    const r = { ...y, gram: r1((y.gram || 0) * carpan), kcal: r1(y.kcal * carpan), p: r1(y.p * carpan), k: r1(y.k * carpan), y: r1(y.y * carpan) };
+    if (y.alternatif) r.alternatif = { ...y.alternatif, kcal: r1(y.alternatif.kcal * carpan) };
+    return r;
+  });
 }
 
 export function toplamla(yemekler) {
@@ -84,4 +88,10 @@ export function tarihAnahtar(d = new Date()) {
 
 export function trSayi(n, ondalik = 0) {
   return Number(n).toLocaleString('tr-TR', { minimumFractionDigits: ondalik, maximumFractionDigits: ondalik });
+}
+
+// Kullanıcının günü sabah 08:00'de başlar (yatış saati değişken) — 08:00 öncesi önceki güne yazılır
+export const GUN_BASI_SAAT = 8;
+export function gunAnahtari(d = new Date()) {
+  return tarihAnahtar(new Date(d.getTime() - GUN_BASI_SAAT * 3600e3));
 }
