@@ -1,6 +1,7 @@
 // BPT 6 aylık program — hafta içi öğlen 10 dk (üst vücut) + akşam 10 dk (alt vücut + karın), 2 × 7 kg dumbbell.
 // Faz 1 (hafta 1-4) alışma · Faz 2 (5-12) güçlenme, 3 sn iniş · Faz 3 (13-26) tek taraflı / yoğunlaşma.
 // Kaynak mantığı: ACSM yeni başlayan için 2-3 gün/kas grubu, çok eklemli hareketler önce, kademeli yüklenme.
+// Sırtüstü yatarak yapılan hareket yok (Kaan istedi, 2026-12-02): ayakta, oturarak, dört ayak, plank serbest.
 // Sabit ağırlıkta ilerleme: her hafta tekrar (ya da saniye) artışı, fazlar arasında tempo ve tek taraflı hareket.
 
 export const TOPLAM_HAFTA = 26;
@@ -8,7 +9,7 @@ const yt = (q) => `https://www.youtube.com/results?search_query=${encodeURICompo
 
 // miktar: [faz1, faz2, faz3] başlangıç; artis: aynı faz içinde haftalık artış; birim: 'tekrar' | 'sn'; tek: her kol/bacak için
 const H = {
-  gogusItis: { ad: 'Yerde göğüs itişi', miktar: [12, 12, 10], artis: 1, birim: 'tekrar', nasil: 'Sırtüstü yere uzan, dizler bükük. Dumbbell\'lar göğüs hizasında, dirsekler yere değsin. Kolları yukarı it, yavaşça indir. Faz 3: tek kolla.', video: yt('dumbbell floor press nasıl yapılır') },
+  gogusSikistirma: { ad: 'Ayakta göğüs sıkıştırma', miktar: [12, 12, 10], artis: 1, birim: 'tekrar', nasil: 'Ayakta, iki dumbbell\'ı avuç içleriyle göğsünün önünde birbirine bastır. Sıkıştırmayı bırakmadan kolları göğüs hizasında öne uzat, 1 sn bekle, göğse geri çek. Yere yatmak yok. Faz 3: kollar öndeyken 2 sn sık.', video: yt('svend press dumbbell nasıl yapılır') },
   tekKolCekis: { ad: 'Tek kol çekiş (sırt)', miktar: [12, 12, 10], artis: 1, birim: 'tekrar', tek: true, nasil: 'Bir el ve dizini sandalye/kanepeye daya, sırt düz. Diğer eldeki dumbbell\'ı kalçana doğru çek, kürek kemiğini sık, yavaşça indir.', video: yt('one arm dumbbell row nasıl yapılır') },
   omuzItis: { ad: 'Oturarak omuz itişi', miktar: [12, 12, 10], artis: 1, birim: 'tekrar', nasil: 'Sandalyede dik otur. Dumbbell\'lar kulak hizasında, avuçlar öne. Başının üstüne it, kontrollü indir. Belini kamburlaştırma. Faz 3: ayakta, tek kol.', video: yt('seated dumbbell shoulder press nasıl yapılır') },
   sinav: { ad: 'Şınav', miktar: [8, 10, 10], artis: 1, birim: 'tekrar', nasil: 'Eller omuz genişliğinde, vücut baştan topuğa düz. Göğsün yere yaklaşana kadar in, it. Faz 3\'te ayaklar kanepede (daha zor).', video: yt('şınav nasıl çekilir doğru form') },
@@ -18,28 +19,28 @@ const H = {
   duzBacakEgilme: { ad: 'Düz bacak eğilme', miktar: [12, 12, 10], artis: 1, birim: 'tekrar', nasil: 'Ayakta, dumbbell\'lar önde. Dizler hafif bükük, sırt düz; kalçayı geri iterek dumbbell\'ları diz altına kadar indir, arka bacakta gerilmeyi hisset, kalçayı sıkarak kalk. Faz 3: tek bacak.', video: yt('dumbbell romanian deadlift nasıl yapılır') },
   plank: { ad: 'Plank (dirsekte bekleme)', miktar: [25, 40, 45], artis: 5, maks: 60, birim: 'sn', nasil: 'Dirsekler omuz altında, vücut düz bir tahta gibi. Karnını ve kalçanı sık, belini çökertme. Süre boyunca bekle.', video: yt('plank nasıl yapılır doğru form') },
   geriAdim: { ad: 'Geri adım çömelme', miktar: [10, 10, 10], artis: 1, birim: 'tekrar', tek: true, nasil: 'Dumbbell\'lar yanlarda. Bir bacakla geriye büyük adım at, arka diz yere yaklaşana kadar in, öndeki topuktan iterek dön.', video: yt('reverse lunge dumbbell nasıl yapılır') },
-  kalcaKoprusu: { ad: 'Kalça köprüsü', miktar: [15, 15, 10], artis: 1, birim: 'tekrar', nasil: 'Sırtüstü, dizler bükük, dumbbell kalça kemiğinin üstünde. Topuklardan iterek kalçayı kaldır, tepede 2 sn sık, indir. Faz 3: tek bacak.', video: yt('dumbbell glute bridge nasıl yapılır') },
-  caprazUzanma: { ad: 'Sırtüstü çapraz uzanma', miktar: [8, 10, 10], artis: 1, birim: 'tekrar', tek: true, nasil: 'Sırtüstü, kollar tavana, dizler 90°. Belini yere bastır; sağ kol ve sol bacağı yavaşça yere doğru uzat, geri gel, diğer taraf.', video: yt('dead bug egzersizi nasıl yapılır') },
+  sumoComelme: { ad: 'Sumo çömelme', miktar: [15, 15, 10], artis: 1, birim: 'tekrar', nasil: 'Ayaklar omuzdan geniş, parmak uçları hafif dışa. Tek dumbbell\'ı iki elle bacaklarının arasında sarkıt. Sırt dik, dizler parmak yönünde; kalçayı aşağı indir, topuklardan itip kalkarken kalçanı sık. Faz 3: dipte 2 sn bekle.', video: yt('dumbbell sumo squat nasıl yapılır') },
+  kusKopek: { ad: 'Kuş-köpek (dört ayak)', miktar: [8, 10, 10], artis: 1, birim: 'tekrar', tek: true, nasil: 'Eller omuz altında, dizler kalça altında dört ayak dur (sırtüstü değil). Karnını sık, belini düz tut; sağ kolu öne, sol bacağı geriye uzat, 2 sn tut, geri gel, diğer taraf.', video: yt('bird dog egzersizi nasıl yapılır') },
 };
 
 // 4. aydan (faz 3) itibaren tek kol / tek bacak versiyonlarının animasyonları
-const ANIM3 = { sinav: 'sinavYuksek', comelme: 'bulgarian', duzBacakEgilme: 'tekBacakEgilme', kalcaKoprusu: 'tekBacakKopru' };
+const ANIM3 = { sinav: 'sinavYuksek', comelme: 'bulgarian', duzBacakEgilme: 'tekBacakEgilme' };
 // 4. aydan itibaren isimler (tek: her taraf için ayrı sayılır)
 const FAZ3 = {
-  gogusItis: { ad: 'Tek kol göğüs itişi', tek: true },
+  gogusSikistirma: { ad: 'Ayakta göğüs sıkıştırma (önde 2 sn sık)' },
   omuzItis: { ad: 'Ayakta tek kol omuz itişi', tek: true },
   sinav: { ad: 'Şınav (ayaklar yüksekte)' },
   kolBukme: { ad: 'Kol bükme (1,5 tekrar)' },
   yanaKaldirma: { ad: 'Yana omuz kaldırma (yavaş)' },
   comelme: { ad: 'Bulgarian çömelme', tek: true },
   duzBacakEgilme: { ad: 'Tek bacak düz bacak eğilme', tek: true },
-  kalcaKoprusu: { ad: 'Tek bacak kalça köprüsü', tek: true },
-  caprazUzanma: { ad: 'Sırtüstü çapraz uzanma (dumbbell elde)' },
+  sumoComelme: { ad: 'Sumo çömelme (dipte 2 sn)' },
+  kusKopek: { ad: 'Kuş-köpek (uzatınca 3 sn tut)' },
 };
 
 const SEANSLAR = {
-  A: { ogle: ['gogusItis', 'tekKolCekis', 'omuzItis'], aksam: ['comelme', 'duzBacakEgilme', 'plank'] },
-  B: { ogle: ['sinav', 'yanaKaldirma', 'kolBukme'], aksam: ['geriAdim', 'kalcaKoprusu', 'caprazUzanma'] },
+  A: { ogle: ['gogusSikistirma', 'tekKolCekis', 'omuzItis'], aksam: ['comelme', 'duzBacakEgilme', 'plank'] },
+  B: { ogle: ['sinav', 'yanaKaldirma', 'kolBukme'], aksam: ['geriAdim', 'sumoComelme', 'kusKopek'] },
 };
 export const SEANS_AD = { ogle: 'Öğlen · Üst vücut', aksam: 'Akşam · Alt vücut + karın' };
 export const FAZ_AD = { 1: 'Alışma', 2: 'Güçlenme', 3: 'Yoğunlaşma' };

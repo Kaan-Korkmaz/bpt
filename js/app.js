@@ -6,7 +6,7 @@ import { programGunu, seans, cezalar, seansYapildi, akisIlerle, testHaftasi, DIN
 import { kiloGrafigi } from './grafik.js';
 import { animSvg } from './animasyon.js';
 
-const SURUM = '1.13.0';
+const SURUM = '1.14.0';
 
 // ---------- Durum ----------
 const S = {
