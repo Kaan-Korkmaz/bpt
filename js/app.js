@@ -2,11 +2,11 @@ import * as V from './veri.js';
 import { ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, hedefler, porsiyonUygula, kalemOranUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
 import { yemekTani, kocMetni, etiketOku } from './gemini.js';
 import { gorselHazirla } from './gorsel.js';
-import { programGunu, seans, cezalar, seansYapildi, akisIlerle, DINLENME_SN, SEANS_AD, FAZ_AD, TOPLAM_HAFTA } from './program.js';
+import { programGunu, seans, cezalar, seansYapildi, akisIlerle, testHaftasi, DINLENME_SN, SEANS_AD, FAZ_AD, TOPLAM_HAFTA } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 import { animSvg } from './animasyon.js';
 
-const SURUM = '1.10.0';
+const SURUM = '1.12.0';
 
 // ---------- Durum ----------
 const S = {
@@ -132,7 +132,7 @@ function ciz(zorla = false) {
   if (S.onay) { app.innerHTML = onayHtml(); onayBagla(); return; }
   if (S.urunTaslak) { app.innerHTML = urunFormHtml(); urunFormBagla(); return; }
   if (S.akis) { app.innerHTML = akisHtml(); akisBagla(); return; }
-  const sayfalar = { bugun: [bugunHtml, bugunBagla], antrenman: [antrenmanHtml, antrenmanBagla], gelisim: [gelisimHtml, gelisimBagla], ayar: [ayarHtml, ayarBagla], claude: [claudeHtml, claudeBagla], urunler: [urunlerHtml, urunlerBagla] };
+  const sayfalar = { bugun: [bugunHtml, bugunBagla], antrenman: [antrenmanHtml, antrenmanBagla], gelisim: [gelisimHtml, gelisimBagla], ayar: [ayarHtml, ayarBagla], claude: [claudeHtml, claudeBagla], plan: [planHtml, planBagla], urunler: [urunlerHtml, urunlerBagla] };
   const [h, b] = sayfalar[S.sekme] || sayfalar.bugun;
   app.innerHTML = h() + (['bugun', 'antrenman', 'gelisim'].includes(S.sekme) ? menuHtml() : '');
   b();
@@ -573,6 +573,11 @@ function antrenmanHtml() {
   const o = seans(pg.faz, pg.hafta, pg.tip, 'ogle'), a = seans(pg.faz, pg.hafta, pg.tip, 'aksam');
   return `<div class="sayfa">${ust}${durum}
     <p class="soluk kucuk" style="margin:0 0 10px">${esc(o.not)} Harekete dokun: nasıl yapılır + video.</p>
+    <button class="btn ince" id="planBtn" style="margin-bottom:12px">📅 6 aylık planın tamamını gör</button>
+    ${testHaftasi(pg.hafta) && !(S.fit?.testler || {})[pg.hafta] ? `<form class="kart test" id="testF"><h2>📏 ${pg.hafta === 1 ? 'Başlangıç' : 'Aylık'} güç testi</h2>
+      <p class="kucuk" style="margin-top:0">Bu hafta bir kere, dinlenmişken: her hareketi formu bozulana kadar yap, sayıyı yaz. ${pg.hafta === 1 ? 'Bu ilk ölçüm; her ay bununla karşılaştıracağız.' : 'İlk testine göre ne kadar arttığını Gelişim sayfasında göreceksin.'}</p>
+      ${TEST_ALAN.map(([k, ad, b]) => `<div class="alan"><label>${esc(ad)} (${b})</label><input name="${k}" inputmode="numeric"></div>`).join('')}
+      <button class="btn ana" type="submit">Testi kaydet</button></form>` : ''}
     ${seansKart(SEANS_AD.ogle, o, seansYapildi(kayit, 'ogle'), 'ogle')}
     ${seansKart(SEANS_AD.aksam, a, seansYapildi(kayit, 'aksam'), 'aksam')}
     ${haftaKart}${cezaKart}</div>`;
@@ -581,6 +586,47 @@ function antrenmanBagla() {
   $('#ayarBtn').onclick = () => sekmeGit('ayar');
   if ($('#basla')) $('#basla').onclick = () => V.profilYaz({ programBasla: bugun() });
   app.querySelectorAll('[data-akis]').forEach((b) => (b.onclick = () => akisBaslat(b.dataset.akis)));
+  if ($('#planBtn')) $('#planBtn').onclick = () => sekmeGit('plan');
+  if ($('#testF')) $('#testF').onsubmit = async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const v = Object.fromEntries(TEST_ALAN.map(([k]) => [k, sayiAl(f.get(k))]).filter(([, x]) => x != null && x >= 0 && x < 1000));
+    if (!Object.keys(v).length) { toast('En az bir sonucu yaz'); return; }
+    const w = programGunu(bugun(), S.fit.programBasla).hafta;
+    document.activeElement?.blur();
+    if (!(await onayla(`Test sonuçları kaydedilsin mi? (${Object.entries(v).map(([k, x]) => `${k} ${x}`).join(', ')}) Sonradan değiştirilemez.`, 'Evet, kaydet'))) return;
+    await V.profilYaz({ testler: { ...(S.fit.testler || {}), [w]: { ...v, tarih: bugun() } } });
+    toast('Test kaydedildi 💪 Gelişim sayfasında görebilirsin');
+  };
+}
+
+// ---------- 6 aylık plan ----------
+const FAZ_ACIKLAMA = {
+  1: 'Ay 1 · Alışma (hafta 1-4): 2 tur. Hareketleri doğru öğrenirsin; tekrarlar her hafta 1 artar.',
+  2: 'Ay 2-3 · Güçlenme (hafta 5-12): 3 tur, ağırlığı 3 saniyede indirerek. Tekrarlar iki haftada bir artar.',
+  3: 'Ay 4-6 · Yoğunlaşma (hafta 13-26): tek kol / tek bacak versiyonlar; 7 kg artık daha ağır gelir. Tekrarlar iki haftada bir artar.',
+};
+function planHtml() {
+  const bas = S.fit?.programBasla, simdi = bas ? programGunu(bugun(), bas) : null;
+  const pzt = (w) => { if (!bas) return ''; const [y, a, g] = bas.split('-').map(Number); const d = new Date(y, a - 1, g, 12); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + (w - 1) * 7); return `${d.getDate()} ${AYLAR[d.getMonth()].slice(0, 3)}`; };
+  const satir = (x) => x.hareketler.map((h) => `<li>${esc(h.ad)} <b>${h.miktar}${h.birim === 'sn' ? ' sn' : ''}</b>${h.tek ? ' <span class="soluk">(her taraf)</span>' : ''}</li>`).join('');
+  let html = '';
+  for (let w = 1; w <= TOPLAM_HAFTA; w++) {
+    const f = w >= 13 ? 3 : w >= 5 ? 2 : 1;
+    if (w === 1 || w === 5 || w === 13) html += `<h2 class="plan-faz">${FAZ_AD[f]}</h2><p class="kucuk soluk">${FAZ_ACIKLAMA[f]}</p>`;
+    const A = { o: seans(f, w, 'A', 'ogle'), a: seans(f, w, 'A', 'aksam') }, Bb = { o: seans(f, w, 'B', 'ogle'), a: seans(f, w, 'B', 'aksam') };
+    const bu = simdi?.hafta === w;
+    html += `<details class="plan-hafta ${bu ? 'bu' : ''}" ${bu ? 'open' : ''}><summary><b>Hafta ${w}</b><span>${pzt(w)}${bu ? ' · bu hafta' : ''}</span><span>${A.o.tur} tur</span></summary>
+      <div class="plan-gun"><h3>A günü · Pzt, Çar, Cum</h3><p>Öğlen</p><ul>${satir(A.o)}</ul><p>Akşam</p><ul>${satir(A.a)}</ul></div>
+      <div class="plan-gun"><h3>B günü · Sal, Per</h3><p>Öğlen</p><ul>${satir(Bb.o)}</ul><p>Akşam</p><ul>${satir(Bb.a)}</ul></div></details>`;
+  }
+  return `<div class="sayfa">
+    <div class="ust"><button class="ikon-btn geri" id="geri">‹</button><h1>6 aylık plan</h1><span style="width:40px"></span></div>
+    <div class="kart kucuk"><b>Neden hep aynı hareketler?</b><p style="margin:6px 0 0">Kas, aynı hareketi her hafta biraz daha fazla yaptığında büyür (kademeli yüklenme). Hareketi sık değiştirirsen ne kadar ilerlediğini ölçemezsin, vücudun da yeni hareketi öğrenmekle uğraşır. Bu yüzden hareketler sabit; değişen tekrar, tur, tempo ve 4. aydan itibaren tek kol / tek bacak versiyonları. Hafta sonu dinlenme.</p></div>
+    ${html}</div>`;
+}
+function planBagla() {
+  $('#geri').onclick = () => sekmeGit('antrenman');
+  setTimeout(() => app.querySelector('.plan-hafta.bu')?.scrollIntoView({ block: 'center' }), 50);
 }
 
 // ---------- Adım adım antrenman ----------
@@ -705,7 +751,9 @@ function gelisimHtml() {
     <div class="ust"><div><h1>Gelişim</h1><div class="alt-baslik">Hedef ${trSayi(p.hedefKg, 1)} kg</div></div><button class="ikon-btn" id="ayarBtn">⚙️</button></div>
     <div class="kart"><h2>Kilo</h2>${kilolar.length ? kiloGrafigi(kilolar, p.hedefKg) : '<div class="bos">Henüz tartı yok.</div>'}
       ${ilk && son ? `<p class="kucuk soluk" style="margin:8px 0 0">Başlangıç ${trSayi(ilk.kg, 1)} kg → şimdi ${trSayi(son.kg, 1)} kg (${son.kg - ilk.kg <= 0 ? '−' : '+'}${trSayi(Math.abs(son.kg - ilk.kg), 1)} kg)</p>` : ''}
+      ${belFark(kilolar)}
       <button class="btn ince" id="kiloBtn" style="margin-top:10px">+ Tartı ekle</button></div>
+    ${testKart()}
     <div class="istat">
       <div><b>${ort ? '~' + trSayi(ort) : '–'}</b><span>son 7 gün ort. kcal</span></div>
       <div><b>${gunler.length ? `${tutan}/${gunler.length}` : '–'}</b><span>hedefte kalınan gün</span></div>
@@ -713,6 +761,21 @@ function gelisimHtml() {
       <div><b>${tahmin || '–'}</b><span>${tahmin ? 'bu gidişle hedefe varış' : 'tahmin için 7 gün veri lazım'}</span></div>
     </div>
   </div>`;
+}
+function belFark(kilolar) {
+  const b = kilolar.filter((k) => k.bel);
+  if (!b.length) return '';
+  const f = b.at(-1).bel - b[0].bel;
+  return `<p class="kucuk soluk" style="margin:4px 0 0">Bel: ${trSayi(b[0].bel, 1)} → ${trSayi(b.at(-1).bel, 1)} cm${b.length > 1 ? ` (${f <= 0 ? '−' : '+'}${trSayi(Math.abs(f), 1)} cm)` : ''}</p>`;
+}
+const TEST_ALAN = [['sinav', 'Şınav (tek seferde)', 'tekrar'], ['comelme', 'Çömelme (dumbbell göğüste, tek seferde)', 'tekrar'], ['plank', 'Plank', 'sn']];
+function testKart() {
+  const T = S.fit?.testler || {};
+  const h = Object.keys(T).map(Number).sort((a, b) => a - b);
+  if (!h.length) return `<div class="kart"><h2>Güç testleri</h2><p class="kucuk soluk" style="margin:0">Her 4 haftada bir Antrenman sayfasında güç testi çıkar; sonuçların burada birikir ve ne kadar güçlendiğini görürsün.</p></div>`;
+  const ilk = T[h[0]];
+  return `<div class="kart"><h2>Güç testleri</h2><table class="test-tablo"><tr><th>Hafta</th>${TEST_ALAN.map(([, ad]) => `<th>${esc(ad.split(' ')[0])}</th>`).join('')}</tr>
+    ${h.map((w) => `<tr><td>${w}</td>${TEST_ALAN.map(([k, , b]) => { const v = T[w][k], f = v - (ilk[k] || 0); return `<td>${v ?? '–'}${b === 'sn' && v != null ? ' sn' : ''}${w !== h[0] && v != null && f ? ` <small class="${f > 0 ? 'arti' : 'eksi'}">${f > 0 ? '+' : ''}${f}</small>` : ''}</td>`; }).join('')}</tr>`).join('')}</table></div>`;
 }
 function gelisimBagla() {
   $('#ayarBtn').onclick = () => sekmeGit('ayar');

@@ -53,3 +53,30 @@ test('akış: tur sonu dinlenme, sonra 2. tur', () => {
   assert.deepEqual(akisIlerle(d, 2, 3), { tur: 2, i: 0, asama: 'hareket' });
 });
 test('akış: son turun son hareketi bitti', () => assert.deepEqual(akisIlerle({ tur: 2, i: 2, asama: 'hareket' }, 2, 3), { tur: 2, i: 2, asama: 'bitti' }));
+test('faz 2-3: tekrar 2 haftada bir artar', () => {
+  const a = seans(2, 5, 'A', 'ogle').hareketler[0].miktar, b = seans(2, 6, 'A', 'ogle').hareketler[0].miktar, c = seans(2, 7, 'A', 'ogle').hareketler[0].miktar;
+  assert.equal(b, a); assert.equal(c, a + 1);
+});
+test('10 dakikaya sığar: hiçbir hafta 3 turu ve 16 tekrarı (faz 3) geçmez, plank 60 sn tavan', () => {
+  for (let w = 1; w <= 26; w++) {
+    const f = w >= 13 ? 3 : w >= 5 ? 2 : 1;
+    for (const t of ['A', 'B']) for (const s of ['ogle', 'aksam']) {
+      const x = seans(f, w, t, s);
+      assert.ok(x.tur <= 3, `h${w} tur ${x.tur}`);
+      for (const h of x.hareketler) {
+        if (h.birim === 'sn') assert.ok(h.miktar <= 60, `h${w} ${h.ad} ${h.miktar}`);
+        else assert.ok(h.miktar <= (f === 3 ? 16 : 20), `h${w} ${h.ad} ${h.miktar}`);
+      }
+    }
+  }
+});
+test('faz 3 hareketleri kendi adıyla ve tek taraflı', () => {
+  const a = seans(3, 13, 'A', 'aksam').hareketler;
+  assert.equal(a[0].ad, 'Bulgarian çömelme'); assert.equal(a[0].tek, true);
+  assert.equal(seans(3, 13, 'B', 'ogle').hareketler[0].ad, 'Şınav (ayaklar yüksekte)');
+  assert.equal(seans(2, 5, 'A', 'aksam').hareketler[0].ad, "Dumbbell'la çömelme");
+});
+import { testHaftasi } from '../js/program.js';
+test('güç testi: başlangıç ve her 4 haftada bir + son hafta', () => {
+  assert.deepEqual([1, 2, 4, 8, 12, 13, 24, 26].map(testHaftasi), [true, false, true, true, true, false, true, true]);
+});
