@@ -60,8 +60,11 @@ Yiyecek/içecek yoksa {"yemekler":[]} döndür.
 tip: içecekse "icecek", değilse "yemek". Bir bardak/kutu/şişe içecekte gram = ml ve tam bardak/kutu kabul et.
 Sadece şu JSON: {"yemekler":[{"ad":"","tip":"yemek","gram":0,"kcal":0,"p":0,"k":0,"y":0,"alternatif":{"ad":"","kcal":0}}],"guven":"orta","not":""}`;
 
-export async function yemekTani({ anahtar, gorsel, metin }) {
-  const parts = [{ text: TANI }];
+export async function yemekTani({ anahtar, gorsel, metin, baglam }) {
+  const parts = [{ text: TANI + (baglam ? `
+
+Kullanıcı hakkında (buna göre hesapla):
+${baglam}` : '') }];
   if (gorsel) parts.push({ inline_data: { mime_type: 'image/jpeg', data: gorsel } });
   if (metin) parts.push({ text: `Yediğim/içtiğim: ${metin}` });
   return yemekCoz(await cagir(anahtar, parts));
@@ -73,4 +76,25 @@ Bugünün özeti (sayılar kesin, AYNEN kullan, yeni sayı uydurma): ${JSON.stri
 Türkçe, "sen" diliyle 2-4 kısa cümle yaz: ne iyi gitti, ne kaçtı; fazla varsa en çok etkileyen öğün yerine somut, Türkiye'de kolay bulunan, daha hafif bir alternatif öner (yaklaşık kcal'siyle);
 protein hedefin altındaysa yarın için bir protein kaynağı öner. Motive edici bitir. Emoji en fazla 1. Sadece metni döndür.`;
   return cagir(anahtar, [{ text: talimat }], false);
+}
+
+// ---------- Paket besin değeri tablosu ----------
+function ondalik(x) {
+  if (typeof x === 'number') return Number.isFinite(x) && x >= 0 ? Math.round(x * 10) / 10 : 0;
+  if (typeof x !== 'string') return 0;
+  const m = x.replace(',', '.').match(/\d+(\.\d+)?/);
+  return m ? Math.round(parseFloat(m[0]) * 10) / 10 : 0;
+}
+export function etiketCoz(v) {
+  if (!v || typeof v.ad !== 'string' || !v.ad.trim() || !(ondalik(v.kcal) > 0)) return null;
+  const por = ondalik(v.porsiyon);
+  return { ad: v.ad.trim(), birim: v.birim === 'ml' ? 'ml' : 'g', kcal: Math.round(ondalik(v.kcal)), p: ondalik(v.p), k: ondalik(v.k), y: ondalik(v.y), porsiyon: por > 0 ? por : null };
+}
+export async function etiketOku({ anahtar, gorsel }) {
+  const t = `Bu bir gıda paketinin fotoğrafı. Besin değeri tablosunu oku (tahmin etme, yazanı al).
+"100 g" ya da "100 ml" sütunundaki enerji (kcal), protein, karbonhidrat, yağ değerlerini ver. Ürünün kısa Türkçe adını paketten al (marka + ürün, ör. "Nescafé Gold").
+birim: tablo 100 ml ise "ml", değilse "g". porsiyon: tabloda porsiyon/servis miktarı (g ya da ml) yazıyorsa o sayı, yoksa null.
+Tablo okunamıyorsa {"ad":""} döndür.
+Sadece JSON: {"ad":"","birim":"g","kcal":0,"p":0,"k":0,"y":0,"porsiyon":null}`;
+  return etiketCoz(await cagir(anahtar, [{ text: t }, { inline_data: { mime_type: 'image/jpeg', data: gorsel } }]));
 }

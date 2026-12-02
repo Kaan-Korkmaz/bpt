@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { yemekCoz } from '../js/gemini.js';
+import { yemekCoz, etiketCoz } from '../js/gemini.js';
 
 test('string sayılar çözülür', () => assert.equal(yemekCoz({ yemekler: [{ ad: 'Kek', gram: '100 g', kcal: '320 kcal', p: '5', k: 40, y: null }] }).yemekler[0].kcal, 320));
 test('ondalık virgül', () => assert.equal(yemekCoz({ yemekler: [{ ad: 'X', kcal: 10, p: '4,6' }] }).yemekler[0].p, 5));
@@ -17,3 +17,9 @@ test('alternatif çözülür', () => {
 test('daha kalorili alternatif atılır', () => assert.equal(yemekCoz({ yemekler: [{ ad: 'X', kcal: 50, alternatif: { ad: 'Y', kcal: 60 } }] }).yemekler[0].alternatif, undefined));
 test('tip: içecek', () => assert.equal(yemekCoz({ yemekler: [{ ad: 'Ayran', kcal: 70, tip: 'icecek' }] }).yemekler[0].tip, 'icecek'));
 test('tip yoksa yemek', () => assert.equal(yemekCoz({ yemekler: [{ ad: 'Simit', kcal: 224, tip: '?' }] }).yemekler[0].tip, 'yemek'));
+test('etiket: 100 g değerleri', () => {
+  const e = etiketCoz({ ad: 'Granül Kahve', birim: 'g', kcal: '118 kcal', p: '7,8', k: 3.1, y: 0.2, porsiyon: 2 });
+  assert.deepEqual(e, { ad: 'Granül Kahve', birim: 'g', kcal: 118, p: 7.8, k: 3.1, y: 0.2, porsiyon: 2 });
+});
+test('etiket: ml ve eksik porsiyon', () => assert.equal(etiketCoz({ ad: 'Süt', birim: 'ml', kcal: 62 }).porsiyon, null));
+test('etiket: okunamadı', () => assert.equal(etiketCoz({}), null));

@@ -196,3 +196,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .oran span { font-size: 12px; color: var(--soluk); margin-right: 2px; }
 .oran button { min-width: 38px; height: 30px; padding: 0 8px; border-radius: 8px; background: var(--kart2); font-size: 13px; font-weight: 600; color: var(--soluk); }
 .oran button.secili { background: var(--vurgu); color: var(--vurgu-yazi); }
+.cipler { display: flex; flex-wrap: wrap; gap: 8px; }
+.cip { padding: 9px 12px; border-radius: 12px; background: var(--kart2); font-weight: 600; font-size: 14px; border: 1px solid var(--cizgi); }
+.cip span { color: var(--soluk); font-weight: 500; font-size: 12px; margin-left: 4px; }
+.cip:active { background: var(--vurgu); color: var(--vurgu-yazi); }

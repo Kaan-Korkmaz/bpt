@@ -100,3 +100,14 @@ export const GUN_BASI_SAAT = 6;
 export function gunAnahtari(d = new Date()) {
   return tarihAnahtar(new Date(d.getTime() - GUN_BASI_SAAT * 3600e3));
 }
+
+// Kayıtlı üründen (paket etiketi ya da elle) tek porsiyonluk kalem
+// u: { ad, tip, birim:'g'|'ml', kcal,p,k,y (100 birim başına), porsiyon (bir seferde ne kadar) } ya da { ad, porsiyonKcal, porsiyonP… }
+export function urunKalem(u) {
+  const r = Math.round;
+  if (u.porsiyonKcal != null) {
+    return { ad: u.ad, tip: u.tip || 'icecek', birim: u.birim || 'ml', gram: u.porsiyon || 0, kcal: r(u.porsiyonKcal), p: r(u.porsiyonP || 0), k: r(u.porsiyonK || 0), y: r(u.porsiyonY || 0), urun: true };
+  }
+  const f = (u.porsiyon || 0) / 100;
+  return { ad: u.ad, tip: u.tip || 'yemek', birim: u.birim || 'g', gram: u.porsiyon || 0, kcal: r(u.kcal * f), p: r(u.p * f), k: r(u.k * f), y: r(u.y * f), urun: true };
+}

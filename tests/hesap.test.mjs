@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kalemOranUygula, gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
+import { urunKalem, kalemOranUygula, gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
 
 test('bmr erkek', () => assert.equal(bmr({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30 }), 1880));
 test('bmr kadin', () => assert.equal(bmr({ cinsiyet: 'kadin', kg: 70, cm: 165, yas: 30 }), 1420.25));
@@ -60,3 +60,8 @@ test('kalem oranı: yarım meyve suyu', () => {
   const r = kalemOranUygula([{ ad: 'Meyve suyu', gram: 200, kcal: 100, p: 0, k: 24, y: 0 }, { ad: 'Simit', gram: 80, kcal: 224, p: 6, k: 44, y: 3 }], [0.5]);
   assert.equal(r[0].kcal, 50); assert.equal(r[0].gram, 100); assert.equal(r[0].k, 12); assert.equal(r[1].kcal, 224);
 });
+test('üründen kalem: 2 g granül kahve', () => assert.deepEqual(
+  urunKalem({ ad: 'Granül Kahve', tip: 'icecek', birim: 'g', kcal: 118, p: 7.8, k: 3.1, y: 0.2, porsiyon: 2 }),
+  { ad: 'Granül Kahve', tip: 'icecek', birim: 'g', gram: 2, kcal: 2, p: 0, k: 0, y: 0, urun: true }));
+test('üründen kalem: kremalı 18 g', () => assert.equal(urunKalem({ ad: 'Kremalı', birim: 'g', kcal: 520, p: 3, k: 60, y: 30, porsiyon: 18 }).kcal, 94));
+test('üründen kalem: elle porsiyon kcal (çay)', () => assert.equal(urunKalem({ ad: 'Çay', porsiyonKcal: 2, tip: 'icecek' }).kcal, 2));
