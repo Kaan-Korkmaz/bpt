@@ -1,11 +1,11 @@
 import * as V from './veri.js';
-import { hedefler, porsiyonUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
+import { hedefler, porsiyonUygula, kalemOranUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
 import { yemekTani, kocMetni } from './gemini.js';
 import { gorselHazirla } from './gorsel.js';
 import { bugununProgrami } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 
-const SURUM = '1.2.1';
+const SURUM = '1.3.0';
 
 // ---------- Durum ----------
 const S = {
@@ -337,10 +337,16 @@ $('#foto').onchange = async (e) => {
   catch (err) { console.error(err); toast('Fotoğraf açılamadı, tekrar dene'); }
 };
 
-function yemekSatir(y) {
+const ORANLAR = [[0.25, '¼'], [0.5, '½'], [0.75, '¾'], [1, 'Tamamı']];
+// taban (Gemini'nin tam miktar tahmini) → kalem oranları → porsiyon
+const hesapla = (taban, oranlar, porsiyon) => porsiyonUygula(kalemOranUygula(taban, oranlar || []), PORSIYON[porsiyon || 'normal']);
+function yemekSatir(y, i, oranlar) {
   const a = y.alternatif && y.kcal - y.alternatif.kcal >= 5
     ? `<div class="ipucu">💡 ${esc(y.alternatif.ad)} olsaydı ~${trSayi(y.alternatif.kcal)} kcal, ~${trSayi(y.kcal - y.alternatif.kcal)} kcal daha az</div>` : '';
-  return `<div class="yemek-satir"><div><div>${esc(y.ad)}</div><div class="mk">~${y.gram} g · P ${y.p} · K ${y.k} · Y ${y.y}</div>${a}</div><b>~${trSayi(y.kcal)}</b></div>`;
+  const birim = y.tip === 'icecek' ? 'ml' : 'g';
+  const oran = oranlar ? (oranlar[i] ?? 1) : null;
+  const secici = oranlar ? `<div class="oran"><span>${y.tip === 'icecek' ? 'Ne kadar içtin?' : 'Ne kadar yedin?'}</span>${ORANLAR.map(([v, ad]) => `<button type="button" data-i="${i}" data-o="${v}" class="${oran === v ? 'secili' : ''}">${ad}</button>`).join('')}</div>` : '';
+  return `<div class="yemek-satir"><div style="flex:1;min-width:0"><div>${esc(y.ad)}</div><div class="mk">~${y.gram} ${birim} · P ${y.p} · K ${y.k} · Y ${y.y}</div>${a}${secici}</div><b>~${trSayi(y.kcal)}</b></div>`;
 }
 
 // ---------- Onay (tanıma sonrası) ----------
@@ -366,29 +372,31 @@ function onayHtml() {
   const o = S.onay;
   const resim = o.gorsel ? `<img class="onizleme" src="data:image/jpeg;base64,${o.gorsel}" alt="">` : '';
   if (o.durum === 'bekliyor') return `<div class="sayfa">${resim}<div class="bekle"><div class="donen"></div>${o.gorsel ? 'Fotoğrafa bakıyorum…' : 'Hesaplıyorum…'}</div><button class="btn" id="oi">Vazgeç</button></div>`;
-  const yemekler = porsiyonUygula(o.yemekler, PORSIYON[o.porsiyon]);
+  o.oranlar ||= [];
+  const yemekler = hesapla(o.yemekler, o.oranlar, o.porsiyon);
   const t = toplamla(yemekler);
   const pb = (k, ad) => `<button type="button" data-p="${k}" class="${o.porsiyon === k ? 'secili' : ''}">${ad}</button>`;
   return `<div class="sayfa">
     <div class="ust"><h1>Bu mu?</h1>${o.metin ? `<span class="soluk kucuk">“${esc(o.metin)}”</span>` : ''}</div>
     ${resim}
     ${o.guven === 'dusuk' ? `<div class="uyari">⚠️ Tahmin zayıf${o.not ? ': ' + esc(o.not) : ''}</div>` : ''}
-    <div class="kart">${yemekler.map(yemekSatir).join('')}
+    <div class="kart">${yemekler.map((y, i) => yemekSatir(y, i, o.oranlar)).join('')}
       <div class="toplam-satir"><span>Toplam</span><span>~${trSayi(t.kcal)} kcal</span></div></div>
-    <div class="kart"><h2>Porsiyon</h2><div class="seg" id="ps">${pb('kucuk', 'Küçük')}${pb('normal', 'Normal')}${pb('buyuk', 'Büyük')}</div></div>
+    <div class="kart"><h2>Genel porsiyon</h2><div class="seg" id="ps">${pb('kucuk', 'Küçük')}${pb('normal', 'Normal')}${pb('buyuk', 'Büyük')}</div></div>
     <div class="btn-satir"><button class="btn" id="oi">İptal</button><button class="btn ana" id="ok">Kaydet</button></div>
   </div>`;
 }
 function onayBagla() {
   $('#oi').onclick = () => { S.onay = null; ciz(true); };
   app.querySelectorAll('#ps button').forEach((b) => (b.onclick = () => { S.onay.porsiyon = b.dataset.p; ciz(true); }));
+  app.querySelectorAll('.oran button').forEach((b) => (b.onclick = () => { S.onay.oranlar[+b.dataset.i] = +b.dataset.o; ciz(true); }));
   if ($('#ok')) $('#ok').onclick = async () => {
     const o = S.onay;
-    const yemekler = porsiyonUygula(o.yemekler, PORSIYON[o.porsiyon]);
+    const yemekler = hesapla(o.yemekler, o.oranlar, o.porsiyon);
     const toplam = toplamla(yemekler);
     S.onay = null; sekmeGit('bugun');
     try {
-      await V.ogunEkle({ tarih: bugun(), yemekler, taban: o.yemekler, porsiyon: o.porsiyon, toplam, kucukResim: o.gorsel || null,
+      await V.ogunEkle({ tarih: bugun(), yemekler, taban: o.yemekler, oranlar: o.oranlar, porsiyon: o.porsiyon, toplam, kucukResim: o.gorsel || null,
         kaynak: o.gorsel ? 'foto' : 'yazi', metin: o.metin || null, guven: o.guven, not: o.not || '' });
       toast(`~${trSayi(toplam.kcal)} kcal eklendi`);
     } catch (e) { console.error(e); toast('Kaydedilemedi, tekrar dene'); }
@@ -401,13 +409,19 @@ function ogunSheet(id) {
   const taban = o.taban || o.yemekler;
   const pb = (k, ad) => `<button type="button" data-p="${k}" class="${(o.porsiyon || 'normal') === k ? 'secili' : ''}">${ad}</button>`;
   sheetAc(`<h3>${saatYazi(o.zaman)} · ~${trSayi(o.toplam?.kcal || 0)} kcal</h3>
-    ${o.yemekler.map(yemekSatir).join('')}
-    <div class="alan" style="margin-top:12px"><label>Porsiyon</label><div class="seg" id="sp">${pb('kucuk', 'Küçük')}${pb('normal', 'Normal')}${pb('buyuk', 'Büyük')}</div></div>
+    ${o.yemekler.map((y, i) => yemekSatir(y, i, o.oranlar || [])).join('')}
+    <div class="alan" style="margin-top:12px"><label>Genel porsiyon</label><div class="seg" id="sp">${pb('kucuk', 'Küçük')}${pb('normal', 'Normal')}${pb('buyuk', 'Büyük')}</div></div>
     <button class="btn tehlike" id="ss">Öğünü sil</button>`, (s) => {
     s.querySelectorAll('#sp button').forEach((b) => (b.onclick = async () => {
-      const yemekler = porsiyonUygula(taban, PORSIYON[b.dataset.p]);
+      const yemekler = hesapla(taban, o.oranlar, b.dataset.p);
       await V.ogunGuncelle(id, { porsiyon: b.dataset.p, yemekler, toplam: toplamla(yemekler), taban });
       sheetKapat();
+    }));
+    s.querySelectorAll('.oran button').forEach((b) => (b.onclick = async () => {
+      const oranlar = [...(o.oranlar || [])]; oranlar[+b.dataset.i] = +b.dataset.o;
+      const yemekler = hesapla(taban, oranlar, o.porsiyon);
+      await V.ogunGuncelle(id, { oranlar, yemekler, toplam: toplamla(yemekler), taban });
+      ogunSheet(id);
     }));
     s.querySelector('#ss').onclick = async () => { if (!(await onayla('Bu öğün silinsin mi?'))) return; await V.ogunSil(id); toast('Öğün silindi'); };
   });

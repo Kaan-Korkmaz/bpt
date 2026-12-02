@@ -192,3 +192,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .denge .eksi { color: var(--k); }
 .denge .arti { color: var(--yesil); }
 .btn.tehlike-dolu { background: var(--kirmizi); color: #fff; }
+.oran { display: flex; align-items: center; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+.oran span { font-size: 12px; color: var(--soluk); margin-right: 2px; }
+.oran button { min-width: 38px; height: 30px; padding: 0 8px; border-radius: 8px; background: var(--kart2); font-size: 13px; font-weight: 600; color: var(--soluk); }
+.oran button.secili { background: var(--vurgu); color: var(--vurgu-yazi); }

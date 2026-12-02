@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
+import { kalemOranUygula, gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
 
 test('bmr erkek', () => assert.equal(bmr({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30 }), 1880));
 test('bmr kadin', () => assert.equal(bmr({ cinsiyet: 'kadin', kg: 70, cm: 165, yas: 30 }), 1420.25));
@@ -56,3 +56,7 @@ test('gün 06:00da başlar: 06:00 yeni gün', () => assert.equal(gunAnahtari(new
 test('gün 06:00: ay başı', () => assert.equal(gunAnahtari(new Date(2026, 11, 1, 2, 0)), '2026-11-30'));
 test('porsiyon alternatifi de ölçekler', () => assert.equal(
   porsiyonUygula([{ ad: 'Kahve', gram: 200, kcal: 70, p: 4, k: 6, y: 3, alternatif: { ad: 'Sade', kcal: 10 } }], 1.3)[0].alternatif.kcal, 13));
+test('kalem oranı: yarım meyve suyu', () => {
+  const r = kalemOranUygula([{ ad: 'Meyve suyu', gram: 200, kcal: 100, p: 0, k: 24, y: 0 }, { ad: 'Simit', gram: 80, kcal: 224, p: 6, k: 44, y: 3 }], [0.5]);
+  assert.equal(r[0].kcal, 50); assert.equal(r[0].gram, 100); assert.equal(r[0].k, 12); assert.equal(r[1].kcal, 224);
+});

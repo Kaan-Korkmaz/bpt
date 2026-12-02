@@ -36,6 +36,11 @@ export function porsiyonUygula(yemekler, carpan) {
   });
 }
 
+// Her kalemin ne kadarı yendi/içildi (¼ ½ ¾ 1) — oranlar[i] yoksa tamamı
+export function kalemOranUygula(yemekler, oranlar = []) {
+  return yemekler.map((y, i) => ((oranlar[i] ?? 1) === 1 ? y : porsiyonUygula([y], oranlar[i])[0]));
+}
+
 export function toplamla(yemekler) {
   return yemekler.reduce((t, y) => ({ kcal: t.kcal + (y.kcal || 0), p: t.p + (y.p || 0), k: t.k + (y.k || 0), y: t.y + (y.y || 0) }), { kcal: 0, p: 0, k: 0, y: 0 });
 }

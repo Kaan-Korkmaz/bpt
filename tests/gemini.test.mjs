@@ -15,3 +15,5 @@ test('alternatif çözülür', () => {
   assert.deepEqual(y.alternatif, { ad: 'Sade filtre kahve', kcal: 2 });
 });
 test('daha kalorili alternatif atılır', () => assert.equal(yemekCoz({ yemekler: [{ ad: 'X', kcal: 50, alternatif: { ad: 'Y', kcal: 60 } }] }).yemekler[0].alternatif, undefined));
+test('tip: içecek', () => assert.equal(yemekCoz({ yemekler: [{ ad: 'Ayran', kcal: 70, tip: 'icecek' }] }).yemekler[0].tip, 'icecek'));
+test('tip yoksa yemek', () => assert.equal(yemekCoz({ yemekler: [{ ad: 'Simit', kcal: 224, tip: '?' }] }).yemekler[0].tip, 'yemek'));
