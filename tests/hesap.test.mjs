@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
+
+test('bmr erkek', () => assert.equal(bmr({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30 }), 1880));
+test('bmr kadin', () => assert.equal(bmr({ cinsiyet: 'kadin', kg: 70, cm: 165, yas: 30 }), 1420.25));
+test('hedefler erkek', () => {
+  const h = hedefler({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30, hedefKg: 78 });
+  assert.equal(h.harcama, 2256); assert.equal(h.kcal, 1756); assert.equal(h.taban, 1500);
+  assert.equal(h.protein, 156); assert.equal(h.yag, 49);
+  assert.equal(h.karb, Math.round((1756 - 156 * 4 - 49 * 9) / 4));
+});
+test('hedef tabanın altına inmez', () => {
+  assert.equal(hedefler({ cinsiyet: 'kadin', kg: 50, cm: 150, yas: 60, hedefKg: 48 }).kcal, 1200);
+});
+test('porsiyon büyük', () => assert.deepEqual(
+  porsiyonUygula([{ ad: 'Kek', gram: 100, kcal: 300, p: 5, k: 40, y: 14 }], 1.3),
+  [{ ad: 'Kek', gram: 130, kcal: 390, p: 7, k: 52, y: 18 }]));
+test('gün toplamı', () => assert.deepEqual(
+  gunToplam([{ toplam: { kcal: 100, p: 1, k: 2, y: 3 } }, { toplam: { kcal: 50, p: 1, k: 1, y: 1 } }]),
+  { kcal: 150, p: 2, k: 3, y: 4 }));
+test('devir 3 güne bölünür', () => {
+  const r = gunlukHedefler([{ tarih: '2026-12-01', alinan: 2056 }, { tarih: '2026-12-02', alinan: 1600 }], 1756, 1500);
+  assert.equal(r['2026-12-02'].devir, 100); assert.equal(r['2026-12-02'].hedef, 1656);
+  assert.equal(r['2026-12-03'].devir, 100); assert.equal(r['2026-12-04'].devir, 100);
+});
+test('devir tabanı delmez', () => {
+  const r = gunlukHedefler([{ tarih: '2026-12-01', alinan: 4000 }], 1756, 1500);
+  assert.equal(r['2026-12-02'].hedef, 1500);
+});
+test('eksik alım devretmez', () => {
+  const r = gunlukHedefler([{ tarih: '2026-12-01', alinan: 1000 }], 1756, 1500);
+  assert.equal(r['2026-12-02']?.devir ?? 0, 0);
+});
+test('kayıtsız gün devir üretmez', () => {
+  const r = gunlukHedefler([{ tarih: '2026-12-01', alinan: 1756 }, { tarih: '2026-12-05', alinan: 1756 }], 1756, 1500);
+  assert.equal(r['2026-12-05'].devir, 0);
+});
+test('ay sonu geçişi', () => {
+  const r = gunlukHedefler([{ tarih: '2026-11-30', alinan: 2056 }], 1756, 1500);
+  assert.equal(r['2026-12-01'].devir, 100); assert.equal(r['2026-12-02'].devir, 100);
+});
+test('koç: hedefe indiren en küçük öğün', () => {
+  const o = [{ id: 'a', ad: 'Pilav', kcal: 700 }, { id: 'b', ad: 'Kek', kcal: 300 }, { id: 'c', ad: 'Çay', kcal: 40 }];
+  const k = kocHesap(o, 800);
+  assert.equal(k.fark, 240); assert.equal(k.oneri.ad, 'Kek'); assert.equal(trSayi(k.oneri.kg, 2), '0,04');
+});
+test('koç: hedefteyse öneri yok', () => assert.equal(kocHesap([{ id: 'a', ad: 'X', kcal: 500 }], 800).oneri, null));
+test('kg karşılığı', () => assert.equal(kgKarsiligi(7700), 1));
+test('tarih anahtarı gece yarısı', () => assert.equal(tarihAnahtar(new Date(2026, 11, 3, 0, 30)), '2026-12-03'));
+test('trSayi binlik', () => assert.equal(trSayi(1756), '1.756'));
+test('profil eksik', () => assert.equal(profilTamam({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30 }), false));
+test('profil tam', () => assert.equal(profilTamam({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30, hedefKg: 78 }), true));

@@ -1,0 +1,87 @@
+// BPT saf hesaplar — kaynaklar tasarım belgesinde (docs/superpowers/specs/2026-12-02-bpt-design.md)
+export const AKTIVITE = 1.2;          // masa başı
+export const ACIK = 500;              // AHA/ACC/TOS 2013
+export const KCAL_KG = 7700;          // ~1 kg yağ
+export const PROTEIN_GKG = 2.0;       // ISSN 1,6–2,2 g/kg aralığı, hedef kilo üzerinden
+export const YAG_ORAN = 0.25;
+export const DEVIR_GUN = 3;
+export const PORSIYON = { kucuk: 0.7, normal: 1, buyuk: 1.3 };
+
+const sayi = (x) => typeof x === 'number' && Number.isFinite(x) && x > 0;
+
+export function bmr({ cinsiyet, kg, cm, yas }) {
+  return 10 * kg + 6.25 * cm - 5 * yas + (cinsiyet === 'kadin' ? -161 : 5);
+}
+
+export function profilTamam(p) {
+  return !!p && (p.cinsiyet === 'erkek' || p.cinsiyet === 'kadin') && sayi(p.kg) && sayi(p.cm) && sayi(p.yas) && sayi(p.hedefKg);
+}
+
+export function hedefler(p, elle = {}) {
+  const harcama = Math.round(bmr(p) * AKTIVITE);
+  const taban = p.cinsiyet === 'kadin' ? 1200 : 1500;
+  const kcal = sayi(elle.kcal) ? Math.round(elle.kcal) : Math.max(taban, harcama - ACIK);
+  const protein = sayi(elle.protein) ? Math.round(elle.protein) : Math.round(p.hedefKg * PROTEIN_GKG);
+  const yag = Math.round((kcal * YAG_ORAN) / 9);
+  const karb = Math.max(0, Math.round((kcal - protein * 4 - yag * 9) / 4));
+  return { harcama, kcal, taban, protein, yag, karb };
+}
+
+const r1 = (x) => Math.round(x);
+export function porsiyonUygula(yemekler, carpan) {
+  return yemekler.map((y) => ({ ...y, gram: r1((y.gram || 0) * carpan), kcal: r1(y.kcal * carpan), p: r1(y.p * carpan), k: r1(y.k * carpan), y: r1(y.y * carpan) }));
+}
+
+export function toplamla(yemekler) {
+  return yemekler.reduce((t, y) => ({ kcal: t.kcal + (y.kcal || 0), p: t.p + (y.p || 0), k: t.k + (y.k || 0), y: t.y + (y.y || 0) }), { kcal: 0, p: 0, k: 0, y: 0 });
+}
+
+export function gunToplam(ogunler) {
+  return toplamla(ogunler.map((o) => o.toplam || {}));
+}
+
+function gunEkle(tarih, n) {
+  const [y, a, g] = tarih.split('-').map(Number);
+  return tarihAnahtar(new Date(y, a - 1, g + n, 12));
+}
+
+// gunler: [{tarih, alinan}] — yalnız kaydı olan günler
+export function gunlukHedefler(gunler, hedefKcal, taban) {
+  const sirali = [...gunler].sort((a, b) => a.tarih.localeCompare(b.tarih));
+  const devir = {};
+  const sonuc = {};
+  for (const g of sirali) {
+    const d = devir[g.tarih] || 0;
+    const hedef = Math.max(taban, hedefKcal - d);
+    sonuc[g.tarih] = { hedef, devir: d, alinan: g.alinan };
+    const fazla = g.alinan - hedef;
+    if (fazla > 0) {
+      const pay = Math.round(fazla / DEVIR_GUN);
+      for (let i = 1; i <= DEVIR_GUN; i++) { const t = gunEkle(g.tarih, i); devir[t] = (devir[t] || 0) + pay; }
+    }
+  }
+  for (const [t, d] of Object.entries(devir)) {
+    if (!sonuc[t]) sonuc[t] = { hedef: Math.max(taban, hedefKcal - d), devir: d, alinan: null };
+  }
+  return sonuc;
+}
+
+export function kgKarsiligi(kcal) { return kcal / KCAL_KG; }
+
+export function kocHesap(ogunler, hedef) {
+  const alinan = ogunler.reduce((s, o) => s + (o.kcal || 0), 0);
+  const fark = alinan - hedef;
+  if (fark <= 0 || !ogunler.length) return { alinan, fark, oneri: null };
+  const yeten = ogunler.filter((o) => o.kcal >= fark).sort((a, b) => a.kcal - b.kcal);
+  const sec = yeten[0] || [...ogunler].sort((a, b) => b.kcal - a.kcal)[0];
+  return { alinan, fark, oneri: { ogunId: sec.id, ad: sec.ad, kcal: sec.kcal, kg: kgKarsiligi(sec.kcal) } };
+}
+
+export function tarihAnahtar(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+export function trSayi(n, ondalik = 0) {
+  return Number(n).toLocaleString('tr-TR', { minimumFractionDigits: ondalik, maximumFractionDigits: ondalik });
+}
