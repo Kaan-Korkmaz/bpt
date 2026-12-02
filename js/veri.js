@@ -24,7 +24,8 @@ const kol = (ad) => collection(db, 'fit', uid, ad);
 
 // ---------- Profil / ayarlar (fit/{uid}) ----------
 export const profilDinle = (cb) => onSnapshot(kok(), (s) => cb(s.exists() ? s.data() : {}));
-export const profilYaz = (alanlar) => setDoc(kok(), alanlar, { merge: true });
+// mergeFields: verilen üst alanlar (profil, hedefElle…) bütünüyle değişir — silinen alt alan geri gelmez
+export const profilYaz = (alanlar) => setDoc(kok(), alanlar, { mergeFields: Object.keys(alanlar) });
 export const alanSil = (ad) => updateDoc(kok(), { [ad]: deleteField() });
 
 // KorkmazGider hanesindeki Gemini anahtarını (varsa) bir kez kopyala

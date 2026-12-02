@@ -6,7 +6,7 @@ const SURE = 25000;
 function num(x) {
   if (typeof x === 'number') return Number.isFinite(x) && x > 0 ? Math.round(x) : 0;
   if (typeof x !== 'string') return 0;
-  const m = x.replace(',', '.').match(/-?\d+(\.\d+)?/);
+  const m = x.replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2').replace(',', '.').match(/-?\d+(\.\d+)?/);
   const n = m ? parseFloat(m[0]) : 0;
   return n > 0 ? Math.round(n) : 0;
 }

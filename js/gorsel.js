@@ -14,5 +14,7 @@ function ciz(img, kenar, kalite) {
 }
 export async function gorselHazirla(file) {
   const img = await yukle(file);
-  return { buyuk: ciz(img, 1600, 0.85), kucuk: ciz(img, 200, 0.6) };
+  const r = { buyuk: ciz(img, 1600, 0.85), kucuk: ciz(img, 200, 0.6) };
+  img.close?.();
+  return r;
 }

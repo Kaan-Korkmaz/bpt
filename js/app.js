@@ -5,7 +5,7 @@ import { gorselHazirla } from './gorsel.js';
 import { bugununProgrami } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 
-const SURUM = '1.0.0';
+const SURUM = '1.0.1';
 
 // ---------- Durum ----------
 const S = {
@@ -76,7 +76,8 @@ function kocVerisi(t) {
 // ---------- Oturum ----------
 V.oturumDinle((u) => {
   dinleyiciler.splice(0).forEach((f) => f());
-  S.user = u; S.fit = null; S.ogunler = []; S.yuklendi = { fit: false, ogun: false };
+  S.user = u; S.fit = null; S.ogunler = []; S.kilolar = []; S.antrenmanlar = []; S.ozetler = {}; S.onay = null; S.yuklendi = { fit: false, ogun: false };
+  dunBakildi = false;
   if (!u) { ciz(); return; }
   dinleyiciler.push(V.profilDinle(async (d) => {
     const ilk = !S.yuklendi.fit;
@@ -92,10 +93,13 @@ V.oturumDinle((u) => {
 // ---------- Çizim ----------
 function mesgul() {
   const a = document.activeElement;
-  return (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && a.value) || S.onay?.durum === 'bekliyor';
+  return S.kirli || (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && a.value) || S.onay?.durum === 'bekliyor';
 }
+// formda yazılmış ama kaydedilmemiş bir şey varsa canlı güncellemeler ekranı yeniden çizmez
+app.addEventListener('input', () => { S.kirli = true; });
 function ciz(zorla = false) {
   if (!zorla && mesgul()) return;
+  S.kirli = false;
   if (!S.user) { app.innerHTML = girisHtml(); girisBagla(); return; }
   if (!S.yuklendi.fit) { app.innerHTML = '<div class="acilis"><img src="icons/icon-192.png" alt="BPT" width="96" height="96"></div>'; return; }
   if (!profilTamam(profil()) || S.profilDuzen) { app.innerHTML = profilHtml(); profilBagla(); return; }
@@ -174,7 +178,7 @@ function profilHtml() {
 }
 function profilBagla() {
   let cins = profil().cinsiyet || null;
-  app.querySelectorAll('#pc button').forEach((b) => (b.onclick = () => { cins = b.dataset.c; app.querySelectorAll('#pc button').forEach((x) => x.classList.toggle('secili', x === b)); }));
+  app.querySelectorAll('#pc button').forEach((b) => (b.onclick = () => { S.kirli = true; cins = b.dataset.c; app.querySelectorAll('#pc button').forEach((x) => x.classList.toggle('secili', x === b)); }));
   if ($('#pg')) $('#pg').onclick = () => { S.profilDuzen = false; ciz(true); };
   $('#pf').onsubmit = async (e) => {
     e.preventDefault();
@@ -208,7 +212,7 @@ function makro(sinif, ad, al, hedef) {
 }
 function ogunSatir(o) {
   const ad = (o.yemekler || []).map((y) => y.ad).join(', ') || 'Öğün';
-  const img = o.kucukResim ? `<img src="data:image/jpeg;base64,${o.kucukResim}" alt="">` : '<span class="yer">🍽️</span>';
+  const img = o.kucukResim ? `<img src="data:image/jpeg;base64,${esc(o.kucukResim)}" alt="">` : '<span class="yer">🍽️</span>';
   return `<button class="ogun" data-id="${o.id}">${img}<div class="bilgi"><div class="ad">${esc(ad)}</div><div class="ic">${saatYazi(o.zaman)} · P ${Math.round(o.toplam?.p || 0)} · K ${Math.round(o.toplam?.k || 0)} · Y ${Math.round(o.toplam?.y || 0)}</div></div><span class="kcal">~${trSayi(o.toplam?.kcal || 0)}</span></button>`;
 }
 function kocKart(oz, baslik, kapatId) {
@@ -271,17 +275,20 @@ $('#foto').onchange = async (e) => {
 
 // ---------- Onay (tanıma sonrası) ----------
 async function tanimla({ gorsel, kucuk, metin }) {
-  S.onay = { durum: 'bekliyor', gorsel: kucuk || null, metin: metin || null, porsiyon: 'normal' };
+  const id = Math.random();
+  S.onay = { id, durum: 'bekliyor', gorsel: kucuk || null, metin: metin || null, porsiyon: 'normal' };
   ciz(true); scrollTo(0, 0);
   try {
     const r = await yemekTani({ anahtar: S.fit.geminiAnahtar, gorsel, metin });
-    if (!S.onay) return;
+    if (S.onay?.id !== id) return;
     if (!r.yemekler.length) { S.onay = null; ciz(true); toast(gorsel ? 'Fotoğrafta yemek bulamadım, tekrar çek ya da yaz' : 'Ne yediğini anlayamadım, biraz daha açık yazar mısın?', null, null, 5000); return; }
     Object.assign(S.onay, { durum: 'hazir', ...r });
   } catch (e) {
     console.error(e);
+    if (S.onay?.id !== id) return;
     S.onay = null;
-    toast(e.code === 400 || e.code === 403 ? 'Gemini anahtarı geçersiz, Ayarlar\'dan kontrol et' : 'Bağlantı sorunu, tekrar dene', null, null, 5000);
+    const anahtarHata = e.code === 401 || e.code === 403 || /api key/i.test(e.message || '');
+    toast(anahtarHata ? 'Gemini anahtarı geçersiz, Ayarlar\'dan kontrol et' : e.code === 400 ? 'Gemini bu isteği okuyamadı, tekrar dene' : 'Bağlantı sorunu, tekrar dene', null, null, 5000);
   }
   ciz(true);
 }
@@ -374,10 +381,10 @@ async function dunuOzetle() {
   try {
     const [d, b] = await Promise.all([V.gunOzeti(dun), V.gunOzeti(bugun())]);
     if (b) S.ozetler[bugun()] = b;
-    if (d) S.ozetler[dun] = d;
-    else if (gunlukOgunler(dun).length) await ozetUret(dun);
+    if (d && Math.round(d.alinan) === Math.round(kocVerisi(dun).alinan)) S.ozetler[dun] = d;
+    else if (gunlukOgunler(dun).length) await ozetUret(dun); // özet yok ya da 'Günü bitir'den sonra öğün eklenmiş
     ciz();
-  } catch (e) { console.warn(e); }
+  } catch (e) { console.warn(e); dunBakildi = false; }
 }
 
 // ---------- Antrenman ----------
@@ -510,7 +517,7 @@ function claudeHtml() {
     <p class="soluk kucuk" style="margin-top:0">BPT'de görmek istediğin değişiklikleri buraya yaz. Claude'a “BPT notlarına bak” dediğinde bekleyenleri yapar.</p>
     <form id="nf" class="kart"><div class="alan"><textarea id="nm" rows="3" placeholder="Örn: Kahvaltıda yumurta sayısını sorsun">${esc(S.cnDuz ? (notlar.find((n) => n.id === S.cnDuz)?.metin || '') : '')}</textarea></div>
       <button class="btn ana ince" type="submit">${S.cnDuz ? 'Güncelle' : 'Not ekle'}</button>${S.cnDuz ? '<button class="btn ince" type="button" id="nv" style="margin-top:8px">Vazgeç</button>' : ''}</form>
-    <div class="kart">${notlar.length ? notlar.map((n) => `<div class="not ${n.yapildi ? 'yapildi' : ''}" data-id="${n.id}"><button class="tik" data-tik="${n.id}">${n.yapildi ? '✓' : ''}</button><div class="metin">${esc(n.metin)}<div class="soluk kucuk">${new Date(n.zaman).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</div></div><button class="soluk" data-duz="${n.id}">✎</button><button class="soluk" data-sil="${n.id}">✕</button></div>`).join('') : '<div class="bos">Henüz not yok.</div>'}</div>
+    <div class="kart">${notlar.length ? notlar.map((n) => `<div class="not ${n.yapildi ? 'yapildi' : ''}" data-id="${esc(n.id)}"><button class="tik" data-tik="${esc(n.id)}">${n.yapildi ? '✓' : ''}</button><div class="metin">${esc(n.metin)}<div class="soluk kucuk">${new Date(n.zaman).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</div></div><button class="soluk" data-duz="${esc(n.id)}">✎</button><button class="soluk" data-sil="${esc(n.id)}">✕</button></div>`).join('') : '<div class="bos">Henüz not yok.</div>'}</div>
   </div>`;
 }
 function claudeBagla() {
