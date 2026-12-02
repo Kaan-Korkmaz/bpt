@@ -220,3 +220,22 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .kart.su b { font-variant-numeric: tabular-nums; min-width: 30px; text-align: right; }
 .kart.su .ikon-btn { width: 36px; height: 36px; font-size: 20px; }
 .kart.su .su-arti { background: var(--p); color: #04121a; }
+details.hareket { border-bottom: 1px solid var(--cizgi); }
+details.hareket:last-of-type { border-bottom: 0; }
+details.hareket summary { display: flex; gap: 12px; align-items: center; padding: 10px 0; list-style: none; cursor: pointer; }
+details.hareket summary::-webkit-details-marker { display: none; }
+details.hareket summary > div { flex: 1; }
+details.hareket .ok-ac { color: var(--soluk); font-size: 20px; transition: transform .2s; }
+details.hareket[open] .ok-ac { transform: rotate(90deg); }
+details.hareket .nasil { margin: 0 0 10px 44px; font-size: 14px; color: #d6dbe3; }
+details.hareket a.btn { margin: 0 0 12px 44px; width: auto; padding: 0 14px; text-decoration: none; color: var(--yazi); }
+.seans .btn[data-seans] { margin-top: 12px; }
+.btn.yapildi { background: var(--yesil); color: #06210f; }
+.kart.seans.tamam { opacity: .75; }
+.kart.faz { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; }
+.kart.faz span { color: var(--vurgu); font-weight: 700; font-size: 14px; }
+.kart.faz .cubuk { grid-column: 1 / -1; }
+.kart.faz .cubuk i { background: var(--vurgu); }
+.kart.ceza { border: 1px solid #5a2326; background: linear-gradient(135deg, #2a1214, var(--kart) 60%); }
+.kart.ceza.tamam { opacity: .7; }
+.kart.ceza h2 { color: var(--kirmizi); }

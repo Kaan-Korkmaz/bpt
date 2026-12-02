@@ -2,14 +2,14 @@ import * as V from './veri.js';
 import { ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, hedefler, porsiyonUygula, kalemOranUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
 import { yemekTani, kocMetni, etiketOku } from './gemini.js';
 import { gorselHazirla } from './gorsel.js';
-import { bugununProgrami } from './program.js';
+import { programGunu, seans, cezalar, seansYapildi, SEANS_AD, FAZ_AD, TOPLAM_HAFTA } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 
-const SURUM = '1.7.0';
+const SURUM = '1.8.0';
 
 // ---------- Durum ----------
 const S = {
-  user: null, fit: null, ogunler: [], kilolar: [], antrenmanlar: [], yuklendi: { fit: false, ogun: false },
+  user: null, fit: null, ogunler: [], kilolar: [], antrenmanlar: {}, yuklendi: { fit: false, ogun: false },
   sekme: 'bugun', onceki: 'bugun', onay: null, ozetler: {}, profilDuzen: false, cnDuz: null,
 };
 const dinleyiciler = [];
@@ -88,7 +88,7 @@ function kocVerisi(t) {
 // ---------- Oturum ----------
 V.oturumDinle((u) => {
   dinleyiciler.splice(0).forEach((f) => f());
-  S.user = u; S.fit = null; S.ogunler = []; S.kilolar = []; S.antrenmanlar = []; S.ozetler = {}; S.onay = null; S.yuklendi = { fit: false, ogun: false };
+  S.user = u; S.fit = null; S.ogunler = []; S.kilolar = []; S.antrenmanlar = {}; S.ozetler = {}; S.onay = null; S.yuklendi = { fit: false, ogun: false };
   dunBakildi = false;
   if (!u) { ciz(); return; }
   dinleyiciler.push(V.profilDinle(async (d) => {
@@ -302,9 +302,9 @@ function bugunHtml() {
       <div class="kucuk soluk" style="margin-top:8px">Hedef ~${trSayi(hedef)} · alınan ~${trSayi(top.kcal)}</div></div></div>
     </div>
     ${denge}
-    ${bugunMu && urunler().length ? `<div class="hizli">${urunler().slice(0, 4).map((u, i) => `<button class="hz" data-urun="${i}" aria-label="${esc(u.ad)} ekle">${kutuIcerik(u)}<span class="hz-kcal">~${trSayi(urunKalem(u).kcal)}</span></button>`).join('')}</div>` : ''}
+    ${bugunMu && urunler().length ? `<div class="hizli">${urunler().slice(0, 8).map((u, i) => `<button class="hz" data-urun="${i}" aria-label="${esc(u.ad)} ekle">${kutuIcerik(u)}<span class="hz-kcal">~${trSayi(urunKalem(u).kcal)}</span></button>`).join('')}</div>` : ''}
     ${bugunMu ? `<div class="kart su"><span>💧 Su</span><div class="su-bar">${Array.from({ length: SU_HEDEF }, (_, i) => `<i class="${i < suBugun ? 'dolu' : ''}"></i>`).join('')}</div><b>${suBugun}/${SU_HEDEF}</b><button class="ikon-btn" id="suEksi" aria-label="Bir bardak çıkar">−</button><button class="ikon-btn su-arti" id="suArti" aria-label="Bir bardak su ekle">+</button></div>` : ''}
-    ${tartiZamani ? `<div class="kart"><h2>Tartıldın mı?</h2><form id="tf" class="btn-satir"><div class="alan" style="flex:1;margin:0"><input id="tk" inputmode="decimal" placeholder="${sonKilo ? trSayi(sonKilo.kg, 1) : 'kg'}"></div><button class="btn ana" style="flex:0 0 110px" type="submit">Kaydet</button></form></div>` : ''}
+    ${tartiZamani ? `<div class="kart"><h2>Tartıldın mı?</h2><form id="tf" class="btn-satir"><div class="alan" style="flex:1;margin:0"><input id="tk" inputmode="decimal" placeholder="kilo ${sonKilo ? trSayi(sonKilo.kg, 1) : ''}"></div><div class="alan" style="flex:1;margin:0"><input id="tb" inputmode="decimal" placeholder="bel cm${sonKilo?.bel ? ' ' + sonKilo.bel : ''}"></div><button class="btn ana" style="flex:0 0 90px" type="submit">Kaydet</button></form><p class="kucuk soluk" style="margin:6px 0 0">Bel: göbek hizasından, nefes verince mezurayla.</p></div>` : ''}
     <div class="kart"><h2>Öğünler</h2>${ogunler.length ? ogunler.map(ogunSatir).join('') : bugunMu ? `<div class="bos"><span class="buyuk-emoji">📷</span>Yediğin ya da içtiğin her şeyin fotoğrafını çek, gerisini ben hallederim.</div>` : '<div class="bos">Bu gün kayıt yok.</div>'}</div>
     ${bugunMu ? `<p class="soluk kucuk" style="text-align:center">Gün sabah 06:00'da yenilenir, dünün özeti o zaman gelir.</p>` : `<button class="btn" id="gBugun">Bugüne dön</button>`}
   </div>
@@ -333,8 +333,9 @@ function bugunBagla() {
   if ($('#tf')) $('#tf').onsubmit = async (e) => {
     e.preventDefault(); const kg = sayiAl($('#tk').value);
     if (!kg || kg < 30 || kg > 300) { toast('Geçerli bir kilo yaz'); return; }
+    const bel = sayiAl($('#tb').value);
     $('#tk').value = ''; $('#tk').blur();
-    await V.kiloEkle(bugun(), kg); await V.profilYaz({ profil: { ...profil(), kg } });
+    await V.kiloEkle(bugun(), kg, bel && bel > 40 && bel < 200 ? bel : null); await V.profilYaz({ profil: { ...profil(), kg } });
     toast('Kaydedildi, hedeflerin yeni kilona göre güncellendi');
   };
 }
@@ -537,28 +538,59 @@ function haftaGunleri() {
   const d = new Date(y, a - 1, g, 12); const pzt = (d.getDay() + 6) % 7;
   return Array.from({ length: 7 }, (_, i) => gunKaydir(t, i - pzt));
 }
+const gunTamam = (g) => seansYapildi(S.antrenmanlar[g], 'ogle') && seansYapildi(S.antrenmanlar[g], 'aksam');
+function hareketHtml(h, i) {
+  const m = h.birim === 'sn' ? `${h.miktar} sn` : `${h.miktar} tekrar${h.tek ? ' (her taraf)' : ''}`;
+  return `<details class="hareket"><summary><span class="no">${i + 1}</span><div><div class="ad">${esc(h.ad)}</div><div class="soluk kucuk">${m}</div></div><span class="ok-ac">›</span></summary>
+    <p class="nasil">${esc(h.nasil)}</p><a class="btn ince" href="${esc(h.video)}" target="_blank" rel="noopener">▶ Videoyu izle</a></details>`;
+}
+function seansKart(baslik, s, yapildi, id) {
+  return `<div class="kart seans ${yapildi ? 'tamam' : ''}"><h2>${esc(baslik)} · ${s.tur} tur</h2>
+    ${s.hareketler.map(hareketHtml).join('')}
+    <button class="btn ${yapildi ? 'yapildi' : 'ana'}" data-seans="${id}">${yapildi ? '✓ Yapıldı' : '✓ Yaptım'}</button></div>`;
+}
 function antrenmanHtml() {
-  const t = bugun(); const p = bugununProgrami(new Date());
-  const yapildi = S.antrenmanlar.includes(t);
-  const hafta = haftaGunleri(); const sayi = hafta.filter((g) => S.antrenmanlar.includes(g)).length;
+  const t = bugun(), bas = S.fit?.programBasla;
+  const hafta = haftaGunleri(); const sayi = hafta.filter(gunTamam).length;
   const kisalt = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
-  return `<div class="sayfa">
-    <div class="ust"><div><h1>Antrenman</h1><div class="alt-baslik">${tarihYazi(t)}</div></div><button class="ikon-btn" id="ayarBtn">⚙️</button></div>
-    <div class="kart"><h2>Bu hafta ${sayi}/5</h2><div class="hafta">${hafta.map((g, i) => `<span class="${S.antrenmanlar.includes(g) ? 'ok' : ''} ${g === t ? 'bugun' : ''}">${kisalt[i]}</span>`).join('')}</div></div>
-    ${p ? `<div class="kart"><h2>${esc(p.baslik)}${p.sure ? ` · ${esc(p.sure)}` : ''}</h2>${p.hareketler.map((h, i) => `<div class="hareket"><span class="no">${i + 1}</span><div><div class="ad">${esc(h.ad)}</div><div class="soluk kucuk">${h.set} × ${h.tekrar}${h.kg ? ` · ${h.kg} kg` : ''}${h.not ? ` · ${esc(h.not)}` : ''}</div></div></div>`).join('')}</div>`
-      : `<div class="kart bos"><span class="buyuk-emoji">🏋️</span>Programın birlikte hazırlanacak.<br><span class="kucuk">Claude'a “BPT antrenman programını konuşalım” de.</span></div>`}
-    <button class="btn yaptim ${yapildi ? 'tamam' : 'ana'}" id="yap">${yapildi ? '✓ Bugün yaptın' : '✓ Yaptım'}</button>
-    ${yapildi ? '<p class="soluk kucuk" style="text-align:center">Yanlışlıkla mı bastın? Tekrar dokun, geri alınır.</p>' : ''}
-  </div>`;
+  const ust = `<div class="ust"><div><h1>Antrenman</h1><div class="alt-baslik">${tarihYazi(t)}</div></div><button class="ikon-btn" id="ayarBtn">⚙️</button></div>`;
+  if (!bas) return `<div class="sayfa">${ust}<div class="kart bos"><span class="buyuk-emoji">🏋️</span>6 aylık program hazır: hafta içi öğlen 10 dk + akşam 10 dk.<br><br><button class="btn ana" id="basla">Programı bugün başlat</button></div></div>`;
+  const pg = programGunu(t, bas);
+  const haftaKart = `<div class="kart"><h2>Bu hafta ${sayi}/5 gün tamam</h2><div class="hafta">${hafta.map((g, i) => `<span class="${gunTamam(g) ? 'ok' : ''} ${g === t ? 'bugun' : ''}">${kisalt[i]}</span>`).join('')}</div></div>`;
+  if (pg.bitti) return `<div class="sayfa">${ust}<div class="kart bos"><span class="buyuk-emoji">🏆</span>6 aylık program bitti! Claude'a “yeni program” de.</div>${haftaKart}</div>`;
+  const durum = `<div class="kart faz"><b>Ay ${Math.min(6, Math.ceil(pg.hafta / 4.33))} · Hafta ${pg.hafta}/${TOPLAM_HAFTA}</b><span>${FAZ_AD[pg.faz]}</span><div class="cubuk"><i style="width:${(pg.hafta / TOPLAM_HAFTA) * 100}%"></i></div></div>`;
+  const kayit = S.antrenmanlar[t];
+  const ceza = cezalar(S.antrenmanlar, t, bas);
+  const cezaKart = ceza.length ? `<div class="kart ceza ${kayit?.ceza ? 'tamam' : ''}"><h2>⚠️ Ceza · dün kaçırdın</h2>
+      <p class="kucuk" style="margin-top:0">Bugün bunları da yapmalısın:</p>
+      ${ceza.map((c) => { const pc = programGunu(c.tarih, bas); const sc = seans(pc.faz, pc.hafta, c.tip, c.seans); return `<p><b>${SEANS_AD[c.seans]}</b> (${sc.tur} tur): ${sc.hareketler.map((h) => `${esc(h.ad)} ${h.miktar}${h.birim === 'sn' ? ' sn' : ''}`).join(' · ')}</p>`; }).join('')}
+      <p><b>+ 20 çömelme</b></p>
+      <button class="btn ${kayit?.ceza ? 'yapildi' : 'tehlike-dolu'}" data-ceza="1">${kayit?.ceza ? '✓ Ceza ödendi' : '✓ Cezayı yaptım'}</button></div>` : '';
+  if (!pg.tip) return `<div class="sayfa">${ust}${durum}${haftaKart}<div class="kart bos"><span class="buyuk-emoji">😌</span>Hafta sonu dinlenme. Pazartesi devam.</div>${cezaKart}</div>`;
+  const o = seans(pg.faz, pg.hafta, pg.tip, 'ogle'), a = seans(pg.faz, pg.hafta, pg.tip, 'aksam');
+  return `<div class="sayfa">${ust}${durum}
+    <p class="soluk kucuk" style="margin:0 0 10px">${esc(o.not)} Harekete dokun: nasıl yapılır + video.</p>
+    ${seansKart(SEANS_AD.ogle, o, seansYapildi(kayit, 'ogle'), 'ogle')}
+    ${seansKart(SEANS_AD.aksam, a, seansYapildi(kayit, 'aksam'), 'aksam')}
+    ${haftaKart}${cezaKart}</div>`;
 }
 function antrenmanBagla() {
   $('#ayarBtn').onclick = () => sekmeGit('ayar');
-  $('#yap').onclick = async () => {
-    const t = bugun(), yap = !S.antrenmanlar.includes(t);
-    if (!yap && !(await onayla('Bugünkü antrenman geri alınsın mı?', 'Evet, geri al'))) return;
-    await V.antrenmanYaz(t, yap);
-    if (yap) toast('Helal olsun 💪');
-  };
+  if ($('#basla')) $('#basla').onclick = () => V.profilYaz({ programBasla: bugun() });
+  app.querySelectorAll('[data-seans]').forEach((b) => (b.onclick = async () => {
+    const t = bugun(), ad = b.dataset.seans, simdi = seansYapildi(S.antrenmanlar[t], ad);
+    if (simdi && !(await onayla(`${SEANS_AD[ad]} geri alınsın mı?`, 'Evet, geri al'))) return;
+    const k = S.antrenmanlar[t];
+    const alan = { ogle: seansYapildi(k, 'ogle'), aksam: seansYapildi(k, 'aksam'), [ad]: !simdi };
+    await V.antrenmanYaz(t, alan);
+    if (!simdi) toast(alan.ogle && alan.aksam ? 'Bugün tamam, helal olsun 💪' : 'Helal olsun 💪 Whey zamanı 🥤');
+  }));
+  app.querySelectorAll('[data-ceza]').forEach((b) => (b.onclick = async () => {
+    const t = bugun(), simdi = !!S.antrenmanlar[t]?.ceza;
+    if (simdi && !(await onayla('Ceza geri alınsın mı?', 'Evet, geri al'))) return;
+    await V.antrenmanYaz(t, { ceza: !simdi });
+    if (!simdi) toast('Ceza ödendi ✓');
+  }));
 }
 
 // ---------- Gelişim ----------

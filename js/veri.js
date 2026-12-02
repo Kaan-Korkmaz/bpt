@@ -52,12 +52,13 @@ export const ogunleriDinle = (baslangic, cb) =>
   onSnapshot(query(kol('ogunler'), where('tarih', '>=', baslangic)), (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))));
 
 // ---------- Kilo (doc id = tarih) ----------
-export const kiloEkle = (tarih, kg) => setDoc(doc(kol('kilolar'), tarih), { tarih, kg });
+export const kiloEkle = (tarih, kg, bel) => setDoc(doc(kol('kilolar'), tarih), { tarih, kg, ...(bel ? { bel } : {}) });
 export const kilolariDinle = (cb) => onSnapshot(kol('kilolar'), (s) => cb(s.docs.map((d) => d.data()).sort((a, b) => a.tarih.localeCompare(b.tarih))));
 
 // ---------- Antrenman (doc id = tarih) ----------
-export const antrenmanYaz = (tarih, yapildi) => (yapildi ? setDoc(doc(kol('antrenmanlar'), tarih), { tarih, zaman: Date.now() }) : deleteDoc(doc(kol('antrenmanlar'), tarih)));
-export const antrenmanlariDinle = (cb) => onSnapshot(kol('antrenmanlar'), (s) => cb(s.docs.map((d) => d.id)));
+// {tarih, ogle: bool, aksam: bool, ceza: bool} — alanlar birleştirilir
+export const antrenmanYaz = (tarih, alanlar) => setDoc(doc(kol('antrenmanlar'), tarih), { tarih, ...alanlar, zaman: Date.now() }, { merge: true });
+export const antrenmanlariDinle = (cb) => onSnapshot(kol('antrenmanlar'), (s) => cb(Object.fromEntries(s.docs.map((d) => [d.id, d.data()]))));
 
 // ---------- Gün özeti (koç) ----------
 export const gunOzetiYaz = (tarih, o) => setDoc(doc(kol('gunler'), tarih), { ...o, tarih, zaman: Date.now() });
