@@ -5,7 +5,7 @@ import { gorselHazirla } from './gorsel.js';
 import { bugununProgrami } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 
-const SURUM = '1.0.1';
+const SURUM = '1.0.2';
 
 // ---------- Durum ----------
 const S = {
@@ -97,8 +97,18 @@ function mesgul() {
 }
 // formda yazılmış ama kaydedilmemiş bir şey varsa canlı güncellemeler ekranı yeniden çizmez
 app.addEventListener('input', () => { S.kirli = true; });
+function ekranAdi() {
+  if (!S.user) return 'giris';
+  if (!S.yuklendi.fit) return 'yukleniyor';
+  if (!profilTamam(profil()) || S.profilDuzen) return 'profil';
+  if (S.onay) return 'onay';
+  return S.sekme;
+}
 function ciz(zorla = false) {
-  if (!zorla && mesgul()) return;
+  // ekran değiştiyse (ör. giriş başarılı oldu) yazılan bir şey olsa bile mutlaka çiz
+  const ekran = ekranAdi();
+  if (!zorla && ekran === S.sonEkran && mesgul()) return;
+  S.sonEkran = ekran;
   S.kirli = false;
   if (!S.user) { app.innerHTML = girisHtml(); girisBagla(); return; }
   if (!S.yuklendi.fit) { app.innerHTML = '<div class="acilis"><img src="icons/icon-192.png" alt="BPT" width="96" height="96"></div>'; return; }
