@@ -2,10 +2,10 @@ import * as V from './veri.js';
 import { ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, hedefler, porsiyonUygula, kalemOranUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
 import { yemekTani, kocMetni, etiketOku } from './gemini.js';
 import { gorselHazirla } from './gorsel.js';
-import { programGunu, seans, cezalar, seansYapildi, SEANS_AD, FAZ_AD, TOPLAM_HAFTA } from './program.js';
+import { programGunu, seans, cezalar, seansYapildi, akisIlerle, DINLENME_SN, SEANS_AD, FAZ_AD, TOPLAM_HAFTA } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 
-const SURUM = '1.8.0';
+const SURUM = '1.9.0';
 
 // ---------- Durum ----------
 const S = {
@@ -116,6 +116,7 @@ function ekranAdi() {
   if (!profilTamam(profil()) || S.profilDuzen) return 'profil';
   if (S.onay) return 'onay';
   if (S.urunTaslak) return 'urunform';
+  if (S.akis) return 'akis';
   return S.sekme;
 }
 function ciz(zorla = false) {
@@ -129,6 +130,7 @@ function ciz(zorla = false) {
   if (!profilTamam(profil()) || S.profilDuzen) { app.innerHTML = profilHtml(); profilBagla(); return; }
   if (S.onay) { app.innerHTML = onayHtml(); onayBagla(); return; }
   if (S.urunTaslak) { app.innerHTML = urunFormHtml(); urunFormBagla(); return; }
+  if (S.akis) { app.innerHTML = akisHtml(); akisBagla(); return; }
   const sayfalar = { bugun: [bugunHtml, bugunBagla], antrenman: [antrenmanHtml, antrenmanBagla], gelisim: [gelisimHtml, gelisimBagla], ayar: [ayarHtml, ayarBagla], claude: [claudeHtml, claudeBagla], urunler: [urunlerHtml, urunlerBagla] };
   const [h, b] = sayfalar[S.sekme] || sayfalar.bugun;
   app.innerHTML = h() + (['bugun', 'antrenman', 'gelisim'].includes(S.sekme) ? menuHtml() : '');
@@ -547,7 +549,7 @@ function hareketHtml(h, i) {
 function seansKart(baslik, s, yapildi, id) {
   return `<div class="kart seans ${yapildi ? 'tamam' : ''}"><h2>${esc(baslik)} · ${s.tur} tur</h2>
     ${s.hareketler.map(hareketHtml).join('')}
-    <button class="btn ${yapildi ? 'yapildi' : 'ana'}" data-seans="${id}">${yapildi ? '✓ Yapıldı' : '✓ Yaptım'}</button></div>`;
+    ${yapildi ? `<button class="btn yapildi" data-seans="${id}">✓ Yapıldı</button>` : `<button class="btn ana baslat" data-akis="${id}">▶ Başla</button><button class="btn ince" data-seans="${id}" style="margin-top:8px">Başlamadan yaptım say</button>`}</div>`;
 }
 function antrenmanHtml() {
   const t = bugun(), bas = S.fit?.programBasla;
@@ -585,12 +587,99 @@ function antrenmanBagla() {
     await V.antrenmanYaz(t, alan);
     if (!simdi) toast(alan.ogle && alan.aksam ? 'Bugün tamam, helal olsun 💪' : 'Helal olsun 💪 Whey zamanı 🥤');
   }));
+  app.querySelectorAll('[data-akis]').forEach((b) => (b.onclick = () => akisBaslat(b.dataset.akis)));
   app.querySelectorAll('[data-ceza]').forEach((b) => (b.onclick = async () => {
     const t = bugun(), simdi = !!S.antrenmanlar[t]?.ceza;
     if (simdi && !(await onayla('Ceza geri alınsın mı?', 'Evet, geri al'))) return;
     await V.antrenmanYaz(t, { ceza: !simdi });
     if (!simdi) toast('Ceza ödendi ✓');
   }));
+}
+
+// ---------- Adım adım antrenman ----------
+let akisSaat = null, kilit = null, sesBag = null;
+function bip(uzun = false) {
+  try {
+    sesBag ||= new (window.AudioContext || window.webkitAudioContext)();
+    const o = sesBag.createOscillator(), g = sesBag.createGain();
+    o.frequency.value = uzun ? 660 : 880; o.connect(g); g.connect(sesBag.destination);
+    g.gain.setValueAtTime(0.25, sesBag.currentTime); g.gain.exponentialRampToValueAtTime(0.001, sesBag.currentTime + (uzun ? 0.8 : 0.25));
+    o.start(); o.stop(sesBag.currentTime + (uzun ? 0.8 : 0.25));
+  } catch {}
+  try { navigator.vibrate?.(uzun ? [200, 100, 200] : 150); } catch {}
+}
+async function ekranAcikTut(ac) {
+  try { if (ac && !kilit) kilit = await navigator.wakeLock?.request('screen'); if (!ac && kilit) { await kilit.release(); kilit = null; } } catch {}
+}
+function akisBaslat(ad) {
+  const t = bugun(), pg = programGunu(t, S.fit?.programBasla);
+  if (!pg?.tip) return;
+  S.akis = { ad, plan: seans(pg.faz, pg.hafta, pg.tip, ad), tur: 1, i: 0, asama: 'hareket', bitis: null };
+  bip(); ekranAcikTut(true); ciz(true); scrollTo(0, 0);
+}
+function sayacKur(sn, bitince) {
+  clearInterval(akisSaat);
+  S.akis.bitis = Date.now() + sn * 1000;
+  const tik = () => {
+    const kalan = Math.max(0, Math.ceil((S.akis?.bitis - Date.now()) / 1000));
+    const el = $('#sayac'); if (el) el.textContent = kalan;
+    const hal = $('#halkaSayac'); if (hal) hal.style.setProperty('--oran', String(kalan / sn));
+    if (kalan <= 3 && kalan > 0 && el && el.dataset.son !== String(kalan)) { el.dataset.son = String(kalan); bip(); }
+    if (kalan <= 0) { clearInterval(akisSaat); akisSaat = null; bip(true); bitince(); }
+  };
+  tik(); akisSaat = setInterval(tik, 250);
+}
+async function akisIleri() {
+  const a = S.akis; if (!a) return;
+  clearInterval(akisSaat); akisSaat = null;
+  Object.assign(a, akisIlerle(a, a.plan.tur, a.plan.hareketler.length), { bitis: null });
+  if (a.asama === 'bitti') {
+    const t = bugun(), k = S.antrenmanlar[t];
+    const alan = { ogle: seansYapildi(k, 'ogle'), aksam: seansYapildi(k, 'aksam'), [a.ad]: true };
+    await V.antrenmanYaz(t, alan);
+    a.hepsi = alan.ogle && alan.aksam;
+    bip(true); ekranAcikTut(false);
+  }
+  ciz(true); scrollTo(0, 0);
+}
+function akisHtml() {
+  const a = S.akis, p = a.plan, n = p.hareketler.length;
+  const ilerleme = `<div class="akis-ust"><button class="ikon-btn" id="akisKapat" aria-label="Çık">✕</button><span>${esc(SEANS_AD[a.ad])}</span><b>Tur ${a.tur}/${p.tur}</b></div>
+    <div class="akis-noktalar">${Array.from({ length: p.tur }, (_, t) => Array.from({ length: n }, (_, i) => { const once = t + 1 < a.tur || (t + 1 === a.tur && (i < a.i || a.asama === 'bitti')); const simdi = t + 1 === a.tur && i === a.i && a.asama === 'hareket'; return `<i class="${once ? 'ok' : ''} ${simdi ? 'simdi' : ''}"></i>`; }).join('')).join('<span></span>')}</div>`;
+  if (a.asama === 'bitti') {
+    return `<div class="sayfa akis">${ilerleme}<div class="akis-bitti"><span class="buyuk-emoji">🎉</span>
+      <h1>${a.hepsi ? 'Bugünlük antrenman bitti!' : a.ad === 'ogle' ? 'Öğlen seansı bitti!' : 'Akşam seansı bitti!'}</h1>
+      <p>${a.hepsi ? 'İki seans da tamam. Helal olsun 💪' : a.ad === 'ogle' ? 'Akşam 10 dakika daha var. Şimdi whey zamanı 🥤' : 'Öğlen seansını da unutma.'}</p>
+      <button class="btn ana" id="akisTamam">Tamam</button></div></div>`;
+  }
+  if (a.asama === 'dinlen') {
+    const sonraki = p.hareketler[0];
+    return `<div class="sayfa akis">${ilerleme}<div class="akis-dinlen">
+      <p class="soluk">Dinlen</p>
+      <div class="sayac-halka" id="halkaSayac"><span id="sayac">${DINLENME_SN}</span></div>
+      <p>Sıradaki: <b>${a.tur}. tur</b> · ${esc(sonraki.ad)}</p>
+      <button class="btn" id="akisAtla">Dinlenmeyi atla</button></div></div>`;
+  }
+  const h = p.hareketler[a.i];
+  const miktar = h.birim === 'sn' ? `${h.miktar} saniye` : `${h.miktar} tekrar${h.tek ? '<small>her kol / bacak için</small>' : ''}`;
+  const sonraki = a.i < n - 1 ? p.hareketler[a.i + 1].ad : a.tur < p.tur ? 'Dinlenme' : 'Bitiş';
+  return `<div class="sayfa akis">${ilerleme}
+    <div class="akis-hareket"><p class="soluk">${a.i + 1}. hareket</p><h1>${esc(h.ad)}</h1><div class="akis-miktar">${miktar}</div>
+      <p class="nasil">${esc(h.nasil)}</p>
+      <a class="btn ince" href="${esc(h.video)}" target="_blank" rel="noopener">▶ Nasıl yapılır videosu</a></div>
+    ${h.birim === 'sn' ? (a.bitis ? `<div class="sayac-halka" id="halkaSayac"><span id="sayac">${h.miktar}</span></div>` : `<button class="btn ana akis-buyuk" id="akisSure">⏱ ${h.miktar} sn başlat</button>`) : `<button class="btn ana akis-buyuk" id="akisYaptim">✓ Yaptım</button>`}
+    <p class="soluk kucuk" style="text-align:center">Sıradaki: ${esc(sonraki)}</p></div>`;
+}
+function akisBagla() {
+  const a = S.akis;
+  $('#akisKapat').onclick = async () => {
+    if (a.asama !== 'bitti' && !(await onayla('Antrenmandan çıkılsın mı? Yarım kalan seans yapılmış sayılmaz.', 'Evet, çık'))) return;
+    clearInterval(akisSaat); akisSaat = null; S.akis = null; ekranAcikTut(false); ciz(true);
+  };
+  if ($('#akisTamam')) $('#akisTamam').onclick = () => { S.akis = null; ciz(true); scrollTo(0, 0); };
+  if ($('#akisYaptim')) $('#akisYaptim').onclick = () => { bip(); akisIleri(); };
+  if ($('#akisSure')) $('#akisSure').onclick = () => { bip(); const h = a.plan.hareketler[a.i]; a.bitis = 1; ciz(true); sayacKur(h.miktar, akisIleri); };
+  if (a.asama === 'dinlen') { $('#akisAtla').onclick = akisIleri; if (!akisSaat) sayacKur(DINLENME_SN, akisIleri); }
 }
 
 // ---------- Gelişim ----------

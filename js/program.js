@@ -71,3 +71,13 @@ export function cezalar(kayitlar, bugun, baslangic) {
   const tip = tipGun[tarihD(t).getDay()];
   return ['ogle', 'aksam'].filter((s) => !seansYapildi(kayitlar[t], s)).map((s) => ({ tarih: t, seans: s, tip }));
 }
+
+// Adım adım antrenman akışı: hareket → (tur sonu) dinlen → sonraki tur … → bitti
+export function akisIlerle(st, turSayisi, hareketSayisi) {
+  if (st.asama === 'dinlen') return { tur: st.tur, i: 0, asama: 'hareket' };
+  if (st.asama !== 'hareket') return st;
+  if (st.i < hareketSayisi - 1) return { tur: st.tur, i: st.i + 1, asama: 'hareket' };
+  if (st.tur < turSayisi) return { tur: st.tur + 1, i: 0, asama: 'dinlen' };
+  return { tur: st.tur, i: st.i, asama: 'bitti' };
+}
+export const DINLENME_SN = 45;

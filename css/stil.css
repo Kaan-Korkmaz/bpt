@@ -239,3 +239,27 @@ details.hareket a.btn { margin: 0 0 12px 44px; width: auto; padding: 0 14px; tex
 .kart.ceza { border: 1px solid #5a2326; background: linear-gradient(135deg, #2a1214, var(--kart) 60%); }
 .kart.ceza.tamam { opacity: .7; }
 .kart.ceza h2 { color: var(--kirmizi); }
+.btn.baslat { min-height: 56px; font-size: 18px; margin-top: 12px; }
+.sayfa.akis { padding-top: calc(var(--ust) + 10px); display: flex; flex-direction: column; min-height: 100dvh; }
+.akis-ust { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.akis-ust span { flex: 1; color: var(--soluk); font-size: 14px; }
+.akis-ust b { color: var(--vurgu); }
+.akis-noktalar { display: flex; gap: 4px; margin-bottom: 18px; }
+.akis-noktalar i { flex: 1; height: 6px; border-radius: 3px; background: var(--kart2); }
+.akis-noktalar i.ok { background: var(--vurgu); }
+.akis-noktalar i.simdi { background: #fff; }
+.akis-noktalar span { width: 8px; }
+.akis-hareket { flex: 1; }
+.akis-hareket h1 { font-size: 32px; margin: 2px 0 8px; letter-spacing: -.02em; }
+.akis-miktar { font-size: 44px; font-weight: 800; color: var(--vurgu); line-height: 1.1; margin-bottom: 14px; }
+.akis-miktar small { display: block; font-size: 15px; color: var(--soluk); font-weight: 600; }
+.akis-hareket .nasil { color: #d6dbe3; font-size: 16px; margin: 0 0 12px; }
+.akis-hareket a.btn { width: auto; display: inline-flex; padding: 0 14px; text-decoration: none; color: var(--yazi); }
+.akis-buyuk { min-height: 76px; font-size: 22px; margin: 18px 0 8px; }
+.akis-dinlen, .akis-bitti { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; }
+.akis-bitti h1 { font-size: 28px; margin: 0; }
+.akis-bitti .btn { margin-top: 20px; }
+.sayac-halka { --oran: 1; width: 200px; height: 200px; border-radius: 50%; margin: 10px auto; display: grid; place-items: center;
+  background: conic-gradient(var(--vurgu) calc(var(--oran) * 360deg), var(--kart2) 0); position: relative; }
+.sayac-halka::before { content: ''; position: absolute; inset: 14px; border-radius: 50%; background: var(--zemin); }
+.sayac-halka span { position: relative; font-size: 64px; font-weight: 800; font-variant-numeric: tabular-nums; }

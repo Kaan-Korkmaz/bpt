@@ -44,3 +44,12 @@ test('ceza: pazartesi, cumanın kaçırılanını getirir', () => {
 });
 test('ceza: her şey yapıldıysa yok', () => assert.deepEqual(cezalar({ '2026-12-03': { ogle: true, aksam: true } }, '2026-12-04', BAS), []));
 test('ceza: başlangıç günü ceza yok', () => assert.deepEqual(cezalar({}, '2026-12-02', BAS), []));
+
+import { akisIlerle } from '../js/program.js';
+test('akış: tur içinde sıradaki hareket', () => assert.deepEqual(akisIlerle({ tur: 1, i: 0, asama: 'hareket' }, 2, 3), { tur: 1, i: 1, asama: 'hareket' }));
+test('akış: tur sonu dinlenme, sonra 2. tur', () => {
+  const d = akisIlerle({ tur: 1, i: 2, asama: 'hareket' }, 2, 3);
+  assert.deepEqual(d, { tur: 2, i: 0, asama: 'dinlen' });
+  assert.deepEqual(akisIlerle(d, 2, 3), { tur: 2, i: 0, asama: 'hareket' });
+});
+test('akış: son turun son hareketi bitti', () => assert.deepEqual(akisIlerle({ tur: 2, i: 2, asama: 'hareket' }, 2, 3), { tur: 2, i: 2, asama: 'bitti' }));
