@@ -6,7 +6,7 @@ import { programGunu, seans, cezalar, seansYapildi, akisIlerle, testHaftasi, DIN
 import { kiloGrafigi } from './grafik.js';
 import { animSvg } from './animasyon.js';
 
-const SURUM = '1.12.0';
+const SURUM = '1.12.1';
 
 // ---------- Durum ----------
 const S = {
@@ -937,13 +937,14 @@ function urunFormBagla() {
 
 // ---------- Claude Notları ----------
 function claudeHtml() {
-  const notlar = [...(S.fit?.claudeNotlar || [])].sort((a, b) => (a.yapildi - b.yapildi) || (b.zaman - a.zaman));
+  const notlar = (S.fit?.claudeNotlar || []).filter((n) => !n.yapildi).sort((a, b) => b.zaman - a.zaman);
   return `<div class="sayfa">
     <div class="ust"><button class="ikon-btn geri" id="geri">‹</button><h1>Claude Notları</h1><span style="width:40px"></span></div>
     <p class="soluk kucuk" style="margin-top:0">BPT'de görmek istediğin değişiklikleri buraya yaz. Claude'a “BPT notlarına bak” dediğinde bekleyenleri yapar.</p>
     <form id="nf" class="kart"><div class="alan"><textarea id="nm" rows="3" placeholder="Örn: Kahvaltıda yumurta sayısını sorsun">${esc(S.cnDuz ? (notlar.find((n) => n.id === S.cnDuz)?.metin || '') : '')}</textarea></div>
       <button class="btn ana ince" type="submit">${S.cnDuz ? 'Güncelle' : 'Not ekle'}</button>${S.cnDuz ? '<button class="btn ince" type="button" id="nv" style="margin-top:8px">Vazgeç</button>' : ''}</form>
-    <div class="kart">${notlar.length ? notlar.map((n) => `<div class="not ${n.yapildi ? 'yapildi' : ''}" data-id="${esc(n.id)}"><button class="tik" data-tik="${esc(n.id)}">${n.yapildi ? '✓' : ''}</button><div class="metin">${esc(n.metin)}<div class="soluk kucuk">${new Date(n.zaman).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</div></div><button class="soluk" data-duz="${esc(n.id)}">✎</button><button class="soluk" data-sil="${esc(n.id)}">✕</button></div>`).join('') : '<div class="bos">Henüz not yok.</div>'}</div>
+    <div class="kart">${notlar.length ? notlar.map((n) => `<div class="not" data-id="${esc(n.id)}"><button class="tik" data-tik="${esc(n.id)}" aria-label="Tamamlandı"></button><div class="metin">${esc(n.metin)}<div class="soluk kucuk">${new Date(n.zaman).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</div></div><button class="soluk" data-duz="${esc(n.id)}">✎</button><button class="soluk" data-sil="${esc(n.id)}">✕</button></div>`).join('') : '<div class="bos">Bekleyen not yok.</div>'}</div>
+    <p class="soluk kucuk">Yuvarlağa dokun: tamamlandı, listeden kalkar.</p>
   </div>`;
 }
 function claudeBagla() {
@@ -958,7 +959,7 @@ function claudeBagla() {
     await V.profilYaz({ claudeNotlar: l });
   };
   if ($('#nv')) $('#nv').onclick = () => { S.cnDuz = null; ciz(true); };
-  app.querySelectorAll('[data-tik]').forEach((b) => (b.onclick = () => V.profilYaz({ claudeNotlar: notlar().map((n) => (n.id === b.dataset.tik ? { ...n, yapildi: !n.yapildi } : n)) })));
+  app.querySelectorAll('[data-tik]').forEach((b) => (b.onclick = () => V.profilYaz({ claudeNotlar: notlar().filter((n) => n.id !== b.dataset.tik) })));
   app.querySelectorAll('[data-duz]').forEach((b) => (b.onclick = () => { S.cnDuz = b.dataset.duz; ciz(true); $('#nm')?.focus(); }));
   app.querySelectorAll('[data-sil]').forEach((b) => (b.onclick = async () => { if (!(await onayla('Bu not silinsin mi?'))) return; V.profilYaz({ claudeNotlar: notlar().filter((n) => n.id !== b.dataset.sil) }); }));
 }
