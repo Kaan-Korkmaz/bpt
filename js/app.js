@@ -1,0 +1,559 @@
+import * as V from './veri.js';
+import { hedefler, porsiyonUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
+import { yemekTani, kocMetni } from './gemini.js';
+import { gorselHazirla } from './gorsel.js';
+import { bugununProgrami } from './program.js';
+import { kiloGrafigi } from './grafik.js';
+
+const SURUM = '1.0.0';
+
+// ---------- Durum ----------
+const S = {
+  user: null, fit: null, ogunler: [], kilolar: [], antrenmanlar: [], yuklendi: { fit: false, ogun: false },
+  sekme: 'bugun', onceki: 'bugun', onay: null, ozetler: {}, profilDuzen: false, cnDuz: null,
+};
+const dinleyiciler = [];
+
+// ---------- Yardımcılar ----------
+const $ = (s, el = document) => el.querySelector(s);
+const app = $('#app');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const bugun = () => tarihAnahtar(new Date());
+const gunKaydir = (t, n) => { const [y, a, g] = t.split('-').map(Number); return tarihAnahtar(new Date(y, a - 1, g + n, 12)); };
+const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const GUNLER = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+const tarihYazi = (t) => { const [y, a, g] = t.split('-').map(Number); const d = new Date(y, a - 1, g); return `${g} ${AYLAR[a - 1]} ${GUNLER[d.getDay()]}`; };
+const saatYazi = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const sayiAl = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const yerel = { al(k) { try { return localStorage.getItem(k); } catch { return null; } }, koy(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+let toastZ;
+function toast(metin, buton, fn, sure = 3500) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(metin)}</span>${buton ? `<button>${esc(buton)}</button>` : ''}`;
+  t.hidden = false;
+  if (buton) t.querySelector('button').onclick = () => { t.hidden = true; fn?.(); };
+  clearTimeout(toastZ); toastZ = setTimeout(() => (t.hidden = true), sure);
+}
+function sheetAc(html, bagla) {
+  const s = $('#sheet'), a = $('#sheet-arka');
+  s.innerHTML = `<div class="tutamac"></div>${html}`; s.hidden = false; a.hidden = false;
+  a.onclick = sheetKapat;
+  bagla?.(s);
+}
+function sheetKapat() { $('#sheet').hidden = true; $('#sheet-arka').hidden = true; }
+
+const IK = {
+  kamera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="4"/></svg>',
+  bugun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="5"/></svg>',
+  dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>',
+  grafik: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>',
+};
+
+// ---------- Hesaplanmış değerler ----------
+const profil = () => S.fit?.profil || {};
+const H = () => hedefler(profil(), S.fit?.hedefElle || {});
+function gunlukOgunler(t) { return S.ogunler.filter((o) => o.tarih === t).sort((a, b) => (a.zaman || 0) - (b.zaman || 0)); }
+function gunListesi() {
+  const m = {};
+  for (const o of S.ogunler) m[o.tarih] = (m[o.tarih] || 0) + (o.toplam?.kcal || 0);
+  return Object.entries(m).map(([tarih, alinan]) => ({ tarih, alinan }));
+}
+function gunHedefi(t) {
+  const h = H();
+  const r = gunlukHedefler(gunListesi().filter((g) => g.tarih < t), h.kcal, h.taban)[t];
+  return { hedef: r?.hedef ?? h.kcal, devir: r?.devir ?? 0 };
+}
+function kocVerisi(t) {
+  const ogunler = gunlukOgunler(t);
+  const kalemler = ogunler.flatMap((o) => (o.yemekler || []).map((y, i) => ({ id: `${o.id}:${i}`, ad: y.ad, kcal: y.kcal })));
+  const { hedef, devir } = gunHedefi(t);
+  const k = kocHesap(kalemler, hedef);
+  const top = toplamla(ogunler.map((o) => o.toplam || {}));
+  return { tarih: t, hedef, devir, alinan: k.alinan, fark: k.fark, oneri: k.oneri, protein: { alinan: Math.round(top.p), hedef: H().protein }, kalemler };
+}
+
+// ---------- Oturum ----------
+V.oturumDinle((u) => {
+  dinleyiciler.splice(0).forEach((f) => f());
+  S.user = u; S.fit = null; S.ogunler = []; S.yuklendi = { fit: false, ogun: false };
+  if (!u) { ciz(); return; }
+  dinleyiciler.push(V.profilDinle(async (d) => {
+    const ilk = !S.yuklendi.fit;
+    S.fit = d; S.yuklendi.fit = true;
+    if (ilk && !d.geminiAnahtar) V.anahtarKopyala(null);
+    ciz();
+  }));
+  dinleyiciler.push(V.ogunleriDinle(gunKaydir(bugun(), -60), (l) => { S.ogunler = l; S.yuklendi.ogun = true; ciz(); dunuOzetle(); }));
+  dinleyiciler.push(V.kilolariDinle((l) => { S.kilolar = l; ciz(); }));
+  dinleyiciler.push(V.antrenmanlariDinle((l) => { S.antrenmanlar = l; ciz(); }));
+});
+
+// ---------- Çizim ----------
+function mesgul() {
+  const a = document.activeElement;
+  return (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && a.value) || S.onay?.durum === 'bekliyor';
+}
+function ciz(zorla = false) {
+  if (!zorla && mesgul()) return;
+  if (!S.user) { app.innerHTML = girisHtml(); girisBagla(); return; }
+  if (!S.yuklendi.fit) { app.innerHTML = '<div class="acilis"><img src="icons/icon-192.png" alt="BPT" width="96" height="96"></div>'; return; }
+  if (!profilTamam(profil()) || S.profilDuzen) { app.innerHTML = profilHtml(); profilBagla(); return; }
+  if (S.onay) { app.innerHTML = onayHtml(); onayBagla(); return; }
+  const sayfalar = { bugun: [bugunHtml, bugunBagla], antrenman: [antrenmanHtml, antrenmanBagla], gelisim: [gelisimHtml, gelisimBagla], ayar: [ayarHtml, ayarBagla], claude: [claudeHtml, claudeBagla] };
+  const [h, b] = sayfalar[S.sekme] || sayfalar.bugun;
+  app.innerHTML = h() + (['bugun', 'antrenman', 'gelisim'].includes(S.sekme) ? menuHtml() : '');
+  b();
+  menuBagla();
+}
+function sekmeGit(s) { S.onceki = S.sekme; S.sekme = s; ciz(true); scrollTo(0, 0); }
+
+function menuHtml() {
+  const b = (id, ik, ad) => `<button data-sekme="${id}" class="${S.sekme === id ? 'secili' : ''}">${IK[ik]}${ad}</button>`;
+  return `<nav class="menu">${b('bugun', 'bugun', 'Bugün')}${b('antrenman', 'dumbbell', 'Antrenman')}${b('gelisim', 'grafik', 'Gelişim')}</nav>`;
+}
+function menuBagla() { app.querySelectorAll('.menu button').forEach((b) => (b.onclick = () => sekmeGit(b.dataset.sekme))); }
+
+// ---------- Giriş ----------
+function girisHtml() {
+  return `<div class="giris">
+    <img class="logo" src="icons/icon-192.png" alt="BPT">
+    <h1>BPT</h1><p>Benim Personal Training. KorkmazGider hesabınla gir.</p>
+    <form id="gf">
+      <div class="alan"><label>E-posta</label><input id="ge" type="email" autocomplete="username" required></div>
+      <div class="alan"><label>Şifre</label><input id="gs" type="password" autocomplete="current-password" required></div>
+      <div class="hata" id="gh"></div>
+      <button class="btn ana" type="submit">Giriş Yap</button>
+    </form>
+    <button class="btn ince" id="gu" style="margin-top:10px;background:none;color:var(--soluk)">Şifremi unuttum</button>
+  </div>`;
+}
+function girisBagla() {
+  $('#gf').onsubmit = async (e) => {
+    e.preventDefault(); $('#gh').textContent = '';
+    try { await V.girisYap($('#ge').value.trim(), $('#gs').value); }
+    catch { $('#gh').textContent = 'E-posta ya da şifre hatalı.'; }
+  };
+  $('#gu').onclick = async () => {
+    const e = $('#ge').value.trim();
+    if (!e) { $('#gh').textContent = 'Önce e-postanı yaz.'; return; }
+    try { await V.sifreSifirla(e); toast('Şifre sıfırlama e-postası gönderildi'); } catch { $('#gh').textContent = 'Gönderilemedi.'; }
+  };
+}
+
+// ---------- Profil ----------
+function profilHtml() {
+  const p = profil(), o = p.olculer || {};
+  const ilk = !profilTamam(p);
+  const v = (x) => (x ?? '') === '' ? '' : esc(String(x).replace('.', ','));
+  return `<div class="sayfa">
+    <div class="ust">${ilk ? '<div><h1>Merhaba 👋</h1><div class="alt-baslik">Hedeflerini hesaplamam için birkaç bilgi</div></div>' : '<button class="ikon-btn geri" id="pg">‹</button><h1>Profil</h1><span style="width:40px"></span>'}</div>
+    <form id="pf">
+      <div class="kart">
+        <div class="alan"><label>Cinsiyet</label><div class="seg" id="pc">
+          <button type="button" data-c="erkek" class="${p.cinsiyet === 'erkek' ? 'secili' : ''}">Erkek</button>
+          <button type="button" data-c="kadin" class="${p.cinsiyet === 'kadin' ? 'secili' : ''}">Kadın</button></div></div>
+        <div class="iki">
+          <div class="alan"><label>Yaş</label><input name="yas" inputmode="numeric" value="${v(p.yas)}" required></div>
+          <div class="alan"><label>Boy (cm)</label><input name="cm" inputmode="numeric" value="${v(p.cm)}" required></div>
+          <div class="alan"><label>Kilo (kg)</label><input name="kg" inputmode="decimal" value="${v(p.kg)}" required></div>
+          <div class="alan"><label>Hedef kilo (kg)</label><input name="hedefKg" inputmode="decimal" value="${v(p.hedefKg)}" required></div>
+        </div>
+      </div>
+      <div class="kart"><h2>Ölçüler (cm, isteğe bağlı)</h2>
+        <div class="dort">
+          <div class="alan"><label>Bel</label><input name="bel" inputmode="decimal" value="${v(o.bel)}"></div>
+          <div class="alan"><label>Kalça</label><input name="kalca" inputmode="decimal" value="${v(o.kalca)}"></div>
+          <div class="alan"><label>Göğüs</label><input name="gogus" inputmode="decimal" value="${v(o.gogus)}"></div>
+          <div class="alan"><label>Kol</label><input name="kol" inputmode="decimal" value="${v(o.kol)}"></div>
+        </div>
+      </div>
+      <div class="hata" id="ph"></div>
+      <button class="btn ana" type="submit">${ilk ? 'Başlayalım' : 'Kaydet'}</button>
+    </form></div>`;
+}
+function profilBagla() {
+  let cins = profil().cinsiyet || null;
+  app.querySelectorAll('#pc button').forEach((b) => (b.onclick = () => { cins = b.dataset.c; app.querySelectorAll('#pc button').forEach((x) => x.classList.toggle('secili', x === b)); }));
+  if ($('#pg')) $('#pg').onclick = () => { S.profilDuzen = false; ciz(true); };
+  $('#pf').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const p = { cinsiyet: cins, yas: sayiAl(f.get('yas')), cm: sayiAl(f.get('cm')), kg: sayiAl(f.get('kg')), hedefKg: sayiAl(f.get('hedefKg')),
+      olculer: Object.fromEntries(['bel', 'kalca', 'gogus', 'kol'].map((k) => [k, sayiAl(f.get(k))]).filter(([, x]) => x)) };
+    if (!profilTamam(p)) { $('#ph').textContent = 'Cinsiyet, yaş, boy, kilo ve hedef kiloyu doldur.'; return; }
+    if (p.yas < 14 || p.yas > 100 || p.cm < 120 || p.cm > 230 || p.kg < 30 || p.kg > 300) { $('#ph').textContent = 'Değerleri kontrol et.'; return; }
+    const ilk = !profilTamam(profil());
+    const eskiKg = profil().kg;
+    document.activeElement?.blur();
+    await V.profilYaz({ profil: p, ...(ilk ? { olusturma: Date.now() } : {}) });
+    if (ilk || p.kg !== eskiKg) await V.kiloEkle(bugun(), p.kg);
+    S.profilDuzen = false; S.sekme = ilk ? 'bugun' : 'ayar';
+    toast(ilk ? 'Hazırsın! İlk yemeğinin fotoğrafını çek 📷' : 'Profil kaydedildi, hedefler güncellendi');
+    ciz(true);
+  };
+}
+
+// ---------- Bugün ----------
+function halka(kalan, hedef, alinan) {
+  const r = 64, c = 2 * Math.PI * r, oran = Math.min(1, alinan / Math.max(1, hedef));
+  const asti = kalan < 0;
+  return `<div class="halka ${asti ? 'asti' : ''}"><svg width="150" height="150" viewBox="0 0 150 150">
+    <circle cx="75" cy="75" r="${r}" fill="none" stroke-width="12" class="iz"/>
+    <circle cx="75" cy="75" r="${r}" fill="none" stroke-width="12" stroke-linecap="round" class="dolu" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - oran)}"/></svg>
+    <div class="orta"><span class="sayi">~${trSayi(Math.abs(kalan))}</span><span class="etiket">${asti ? 'kcal fazla' : 'kcal kaldı'}</span></div></div>`;
+}
+function makro(sinif, ad, al, hedef) {
+  return `<div class="makro ${sinif}"><div class="satir"><b>${ad}</b><span>${Math.round(al)} / ${hedef} g</span></div><div class="cubuk"><i style="width:${Math.min(100, (al / Math.max(1, hedef)) * 100)}%"></i></div></div>`;
+}
+function ogunSatir(o) {
+  const ad = (o.yemekler || []).map((y) => y.ad).join(', ') || 'Öğün';
+  const img = o.kucukResim ? `<img src="data:image/jpeg;base64,${o.kucukResim}" alt="">` : '<span class="yer">🍽️</span>';
+  return `<button class="ogun" data-id="${o.id}">${img}<div class="bilgi"><div class="ad">${esc(ad)}</div><div class="ic">${saatYazi(o.zaman)} · P ${Math.round(o.toplam?.p || 0)} · K ${Math.round(o.toplam?.k || 0)} · Y ${Math.round(o.toplam?.y || 0)}</div></div><span class="kcal">~${trSayi(o.toplam?.kcal || 0)}</span></button>`;
+}
+function kocKart(oz, baslik, kapatId) {
+  if (!oz) return '';
+  return `<div class="kart koc"><div class="baslik"><b>🏋️ ${esc(baslik)}</b>${kapatId ? `<button class="soluk" data-kapat="${kapatId}">✕</button>` : ''}</div>
+    <p class="sayisal">${esc(oz.sayisal)}</p>${oz.metin ? `<p class="metin">${esc(oz.metin)}</p>` : ''}</div>`;
+}
+function bugunHtml() {
+  const t = bugun(), h = H();
+  const ogunler = gunlukOgunler(t);
+  const top = toplamla(ogunler.map((o) => o.toplam || {}));
+  const { hedef, devir } = gunHedefi(t);
+  const kalan = hedef - top.kcal;
+  const dun = gunKaydir(t, -1);
+  const dunOz = S.ozetler[dun];
+  const dunGoster = dunOz && yerel.al('bpt-kapat-' + dun) !== '1';
+  const bugunOz = S.ozetler[t];
+  const sonKilo = S.kilolar.at(-1);
+  const tartiZamani = !sonKilo || sonKilo.tarih <= gunKaydir(t, -7);
+  return `<div class="sayfa cubuklu">
+    <div class="ust"><div><h1>Bugün</h1><div class="alt-baslik">${tarihYazi(t)}</div></div><button class="ikon-btn" id="ayarBtn" aria-label="Ayarlar">⚙️</button></div>
+    ${dunGoster ? kocKart(dunOz, 'Dünün koçu', dun) : ''}
+    <div class="kart"><div class="ozet">${halka(kalan, hedef, top.kcal)}<div>
+      ${makro('m-p', 'Protein', top.p, h.protein)}${makro('m-k', 'Karbonhidrat', top.k, h.karb)}${makro('m-y', 'Yağ', top.y, h.yag)}
+      <div class="kucuk soluk" style="margin-top:8px">Hedef ~${trSayi(hedef)} · alınan ~${trSayi(top.kcal)}</div></div></div>
+      ${devir > 0 ? `<div class="devir">↩︎ Önceki günlerin fazlası: hedeften −${trSayi(h.kcal - hedef)} kcal${h.kcal - devir < h.taban ? ' (sağlıklı alt sınırda durdu)' : ''}</div>` : ''}
+    </div>
+    ${tartiZamani ? `<div class="kart"><h2>Tartıldın mı?</h2><form id="tf" class="btn-satir"><div class="alan" style="flex:1;margin:0"><input id="tk" inputmode="decimal" placeholder="${sonKilo ? trSayi(sonKilo.kg, 1) : 'kg'}"></div><button class="btn ana" style="flex:0 0 110px" type="submit">Kaydet</button></form></div>` : ''}
+    <div class="kart"><h2>Öğünler</h2>${ogunler.length ? ogunler.map(ogunSatir).join('') : `<div class="bos"><span class="buyuk-emoji">📷</span>Yediğin ya da içtiğin her şeyin fotoğrafını çek, gerisini ben hallederim.</div>`}</div>
+    ${bugunOz ? kocKart(bugunOz, 'Günün özeti') : ''}
+    ${ogunler.length ? `<button class="btn" id="bitir">${bugunOz ? '↻ Özeti yenile' : '🌙 Günü bitir'}</button>` : ''}
+  </div>
+  <div class="cubuk-alt"><form class="ic" id="yf"><button type="button" class="foto-btn" id="fotoBtn" aria-label="Fotoğraf çek">${IK.kamera}</button><input class="yaz" id="yazi" placeholder="ya da yaz: 2 şekerli çay" enterkeyhint="send" autocomplete="off"><button class="gonder" type="submit" aria-label="Gönder">↑</button></form></div>`;
+}
+function bugunBagla() {
+  $('#ayarBtn').onclick = () => sekmeGit('ayar');
+  $('#fotoBtn').onclick = () => { if (!anahtarVar()) return; const f = $('#foto'); f.value = ''; f.click(); };
+  $('#yf').onsubmit = (e) => { e.preventDefault(); const m = $('#yazi').value.trim(); if (!m || !anahtarVar()) return; $('#yazi').value = ''; $('#yazi').blur(); tanimla({ metin: m }); };
+  app.querySelectorAll('.ogun').forEach((b) => (b.onclick = () => ogunSheet(b.dataset.id)));
+  app.querySelectorAll('[data-kapat]').forEach((b) => (b.onclick = () => { yerel.koy('bpt-kapat-' + b.dataset.kapat, '1'); ciz(true); }));
+  if ($('#bitir')) $('#bitir').onclick = () => ozetUret(bugun(), true);
+  if ($('#tf')) $('#tf').onsubmit = async (e) => {
+    e.preventDefault(); const kg = sayiAl($('#tk').value);
+    if (!kg || kg < 30 || kg > 300) { toast('Geçerli bir kilo yaz'); return; }
+    $('#tk').value = ''; $('#tk').blur();
+    await V.kiloEkle(bugun(), kg); await V.profilYaz({ profil: { ...profil(), kg } });
+    toast('Kaydedildi, hedeflerin yeni kilona göre güncellendi');
+  };
+}
+function anahtarVar() {
+  if (S.fit?.geminiAnahtar) return true;
+  toast('Fotoğraf okumak için Gemini anahtarı gerekli', 'Ayarlar', () => sekmeGit('ayar'), 6000);
+  return false;
+}
+$('#foto').onchange = async (e) => {
+  const file = e.target.files?.[0]; if (!file) return;
+  try { const g = await gorselHazirla(file); tanimla({ gorsel: g.buyuk, kucuk: g.kucuk }); }
+  catch (err) { console.error(err); toast('Fotoğraf açılamadı, tekrar dene'); }
+};
+
+// ---------- Onay (tanıma sonrası) ----------
+async function tanimla({ gorsel, kucuk, metin }) {
+  S.onay = { durum: 'bekliyor', gorsel: kucuk || null, metin: metin || null, porsiyon: 'normal' };
+  ciz(true); scrollTo(0, 0);
+  try {
+    const r = await yemekTani({ anahtar: S.fit.geminiAnahtar, gorsel, metin });
+    if (!S.onay) return;
+    if (!r.yemekler.length) { S.onay = null; ciz(true); toast(gorsel ? 'Fotoğrafta yemek bulamadım, tekrar çek ya da yaz' : 'Ne yediğini anlayamadım, biraz daha açık yazar mısın?', null, null, 5000); return; }
+    Object.assign(S.onay, { durum: 'hazir', ...r });
+  } catch (e) {
+    console.error(e);
+    S.onay = null;
+    toast(e.code === 400 || e.code === 403 ? 'Gemini anahtarı geçersiz, Ayarlar\'dan kontrol et' : 'Bağlantı sorunu, tekrar dene', null, null, 5000);
+  }
+  ciz(true);
+}
+function onayHtml() {
+  const o = S.onay;
+  const resim = o.gorsel ? `<img class="onizleme" src="data:image/jpeg;base64,${o.gorsel}" alt="">` : '';
+  if (o.durum === 'bekliyor') return `<div class="sayfa">${resim}<div class="bekle"><div class="donen"></div>${o.gorsel ? 'Fotoğrafa bakıyorum…' : 'Hesaplıyorum…'}</div><button class="btn" id="oi">Vazgeç</button></div>`;
+  const yemekler = porsiyonUygula(o.yemekler, PORSIYON[o.porsiyon]);
+  const t = toplamla(yemekler);
+  const pb = (k, ad) => `<button type="button" data-p="${k}" class="${o.porsiyon === k ? 'secili' : ''}">${ad}</button>`;
+  return `<div class="sayfa">
+    <div class="ust"><h1>Bu mu?</h1>${o.metin ? `<span class="soluk kucuk">“${esc(o.metin)}”</span>` : ''}</div>
+    ${resim}
+    ${o.guven === 'dusuk' ? `<div class="uyari">⚠️ Tahmin zayıf${o.not ? ': ' + esc(o.not) : ''}</div>` : ''}
+    <div class="kart">${yemekler.map((y) => `<div class="yemek-satir"><div><div>${esc(y.ad)}</div><div class="mk">~${y.gram} g · P ${y.p} · K ${y.k} · Y ${y.y}</div></div><b>~${trSayi(y.kcal)}</b></div>`).join('')}
+      <div class="toplam-satir"><span>Toplam</span><span>~${trSayi(t.kcal)} kcal</span></div></div>
+    <div class="kart"><h2>Porsiyon</h2><div class="seg" id="ps">${pb('kucuk', 'Küçük')}${pb('normal', 'Normal')}${pb('buyuk', 'Büyük')}</div></div>
+    <div class="btn-satir"><button class="btn" id="oi">İptal</button><button class="btn ana" id="ok">Kaydet</button></div>
+  </div>`;
+}
+function onayBagla() {
+  $('#oi').onclick = () => { S.onay = null; ciz(true); };
+  app.querySelectorAll('#ps button').forEach((b) => (b.onclick = () => { S.onay.porsiyon = b.dataset.p; ciz(true); }));
+  if ($('#ok')) $('#ok').onclick = async () => {
+    const o = S.onay;
+    const yemekler = porsiyonUygula(o.yemekler, PORSIYON[o.porsiyon]);
+    const toplam = toplamla(yemekler);
+    S.onay = null; sekmeGit('bugun');
+    try {
+      await V.ogunEkle({ tarih: bugun(), yemekler, taban: o.yemekler, porsiyon: o.porsiyon, toplam, kucukResim: o.gorsel || null,
+        kaynak: o.gorsel ? 'foto' : 'yazi', metin: o.metin || null, guven: o.guven, not: o.not || '' });
+      toast(`~${trSayi(toplam.kcal)} kcal eklendi`);
+    } catch (e) { console.error(e); toast('Kaydedilemedi, tekrar dene'); }
+  };
+}
+
+// ---------- Öğün detayı ----------
+function ogunSheet(id) {
+  const o = S.ogunler.find((x) => x.id === id); if (!o) return;
+  const taban = o.taban || o.yemekler;
+  const pb = (k, ad) => `<button type="button" data-p="${k}" class="${(o.porsiyon || 'normal') === k ? 'secili' : ''}">${ad}</button>`;
+  sheetAc(`<h3>${saatYazi(o.zaman)} · ~${trSayi(o.toplam?.kcal || 0)} kcal</h3>
+    ${o.yemekler.map((y) => `<div class="yemek-satir"><div><div>${esc(y.ad)}</div><div class="mk">~${y.gram} g · P ${y.p} · K ${y.k} · Y ${y.y}</div></div><b>~${trSayi(y.kcal)}</b></div>`).join('')}
+    <div class="alan" style="margin-top:12px"><label>Porsiyon</label><div class="seg" id="sp">${pb('kucuk', 'Küçük')}${pb('normal', 'Normal')}${pb('buyuk', 'Büyük')}</div></div>
+    <button class="btn tehlike" id="ss">Öğünü sil</button>`, (s) => {
+    s.querySelectorAll('#sp button').forEach((b) => (b.onclick = async () => {
+      const yemekler = porsiyonUygula(taban, PORSIYON[b.dataset.p]);
+      await V.ogunGuncelle(id, { porsiyon: b.dataset.p, yemekler, toplam: toplamla(yemekler), taban });
+      sheetKapat();
+    }));
+    s.querySelector('#ss').onclick = async () => { await V.ogunSil(id); sheetKapat(); toast('Öğün silindi'); };
+  });
+}
+
+// ---------- Gün sonu koçu ----------
+function sayisalMetin(k) {
+  const fark = Math.round(k.fark);
+  let s = `~${trSayi(k.alinan)} kcal aldın, hedefin ~${trSayi(k.hedef)} idi. `;
+  if (fark > 0) {
+    s += `~${trSayi(fark)} kcal fazla. `;
+    if (k.oneri) {
+      const kalir = k.oneri.kcal >= fark;
+      s += `${k.oneri.ad} (~${trSayi(k.oneri.kcal)} kcal) olmasaydı ${kalir ? 'hedefte kalırdın' : 'hedefe çok yaklaşırdın'} ve ~${trSayi(kgKarsiligi(k.oneri.kcal), 2)} kg daha verecektin. `;
+    }
+    const pay = Math.round(fark / 3);
+    s += `Fazlanın ~${trSayi(pay)} kcal'si önümüzdeki 3 güne bölündü.`;
+  } else {
+    s += `Hedefin ~${trSayi(-fark)} kcal altında kaldın, bugün ~${trSayi(kgKarsiligi(H().harcama - k.alinan), 2)} kg yağ yaktın sayılır. 💪`;
+  }
+  if (k.protein.alinan < k.protein.hedef * 0.8) s += ` Protein ${k.protein.alinan}/${k.protein.hedef} g, eksik kaldı.`;
+  return s;
+}
+async function ozetUret(t, elle = false) {
+  const k = kocVerisi(t);
+  if (!k.kalemler.length) return;
+  const oz = { sayisal: sayisalMetin(k), metin: '', alinan: k.alinan, hedef: k.hedef };
+  S.ozetler[t] = oz; ciz(true);
+  if (elle) toast('Koç yorum yazıyor…');
+  try {
+    if (S.fit?.geminiAnahtar) oz.metin = (await kocMetni({ anahtar: S.fit.geminiAnahtar, ozet: { hedef: k.hedef, alinan: k.alinan, fark: k.fark, oneri: k.oneri, protein: k.protein, yenenler: k.kalemler.map((x) => `${x.ad} ~${x.kcal}`) } })).trim();
+  } catch (e) { console.warn('Koç metni alınamadı', e); }
+  S.ozetler[t] = oz;
+  await V.gunOzetiYaz(t, oz);
+  ciz(true);
+}
+let dunBakildi = false;
+async function dunuOzetle() {
+  if (dunBakildi) return; dunBakildi = true;
+  const dun = gunKaydir(bugun(), -1);
+  try {
+    const [d, b] = await Promise.all([V.gunOzeti(dun), V.gunOzeti(bugun())]);
+    if (b) S.ozetler[bugun()] = b;
+    if (d) S.ozetler[dun] = d;
+    else if (gunlukOgunler(dun).length) await ozetUret(dun);
+    ciz();
+  } catch (e) { console.warn(e); }
+}
+
+// ---------- Antrenman ----------
+function haftaGunleri() {
+  const t = bugun(); const [y, a, g] = t.split('-').map(Number);
+  const d = new Date(y, a - 1, g, 12); const pzt = (d.getDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, i) => gunKaydir(t, i - pzt));
+}
+function antrenmanHtml() {
+  const t = bugun(); const p = bugununProgrami(new Date());
+  const yapildi = S.antrenmanlar.includes(t);
+  const hafta = haftaGunleri(); const sayi = hafta.filter((g) => S.antrenmanlar.includes(g)).length;
+  const kisalt = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
+  return `<div class="sayfa">
+    <div class="ust"><div><h1>Antrenman</h1><div class="alt-baslik">${tarihYazi(t)}</div></div><button class="ikon-btn" id="ayarBtn">⚙️</button></div>
+    <div class="kart"><h2>Bu hafta ${sayi}/5</h2><div class="hafta">${hafta.map((g, i) => `<span class="${S.antrenmanlar.includes(g) ? 'ok' : ''} ${g === t ? 'bugun' : ''}">${kisalt[i]}</span>`).join('')}</div></div>
+    ${p ? `<div class="kart"><h2>${esc(p.baslik)}${p.sure ? ` · ${esc(p.sure)}` : ''}</h2>${p.hareketler.map((h, i) => `<div class="hareket"><span class="no">${i + 1}</span><div><div class="ad">${esc(h.ad)}</div><div class="soluk kucuk">${h.set} × ${h.tekrar}${h.kg ? ` · ${h.kg} kg` : ''}${h.not ? ` · ${esc(h.not)}` : ''}</div></div></div>`).join('')}</div>`
+      : `<div class="kart bos"><span class="buyuk-emoji">🏋️</span>Programın birlikte hazırlanacak.<br><span class="kucuk">Claude'a “BPT antrenman programını konuşalım” de.</span></div>`}
+    <button class="btn yaptim ${yapildi ? 'tamam' : 'ana'}" id="yap">${yapildi ? '✓ Bugün yaptın' : '✓ Yaptım'}</button>
+    ${yapildi ? '<p class="soluk kucuk" style="text-align:center">Yanlışlıkla mı bastın? Tekrar dokun, geri alınır.</p>' : ''}
+  </div>`;
+}
+function antrenmanBagla() {
+  $('#ayarBtn').onclick = () => sekmeGit('ayar');
+  $('#yap').onclick = async () => {
+    const t = bugun(), yap = !S.antrenmanlar.includes(t);
+    await V.antrenmanYaz(t, yap);
+    if (yap) toast('Helal olsun 💪');
+  };
+}
+
+// ---------- Gelişim ----------
+function gelisimHtml() {
+  const p = profil(), h = H(), t = bugun();
+  const kilolar = S.kilolar;
+  const ilk = kilolar[0], son = kilolar.at(-1);
+  const gunler = gunListesi().filter((g) => g.tarih < t && g.tarih >= gunKaydir(t, -7));
+  const ort = gunler.length ? gunler.reduce((s, g) => s + g.alinan, 0) / gunler.length : null;
+  const hedefler7 = gunlukHedefler(gunListesi().filter((g) => g.tarih < t), h.kcal, h.taban);
+  const tutan = gunler.filter((g) => g.alinan <= (hedefler7[g.tarih]?.hedef ?? h.kcal)).length;
+  const g14 = gunListesi().filter((g) => g.tarih < t && g.tarih >= gunKaydir(t, -14));
+  let tahmin = '';
+  if (g14.length >= 7 && son) {
+    const acik = h.harcama - g14.reduce((s, g) => s + g.alinan, 0) / g14.length;
+    const kalanKg = son.kg - p.hedefKg;
+    if (acik > 0 && kalanKg > 0) {
+      const gun = Math.round((kalanKg * KCAL_KG) / acik);
+      const [y, a, d] = t.split('-').map(Number); const v = new Date(y, a - 1, d + gun);
+      tahmin = `${v.getDate()} ${AYLAR[v.getMonth()]} ${v.getFullYear()}`;
+    }
+  }
+  return `<div class="sayfa">
+    <div class="ust"><div><h1>Gelişim</h1><div class="alt-baslik">Hedef ${trSayi(p.hedefKg, 1)} kg</div></div><button class="ikon-btn" id="ayarBtn">⚙️</button></div>
+    <div class="kart"><h2>Kilo</h2>${kilolar.length ? kiloGrafigi(kilolar, p.hedefKg) : '<div class="bos">Henüz tartı yok.</div>'}
+      ${ilk && son ? `<p class="kucuk soluk" style="margin:8px 0 0">Başlangıç ${trSayi(ilk.kg, 1)} kg → şimdi ${trSayi(son.kg, 1)} kg (${son.kg - ilk.kg <= 0 ? '−' : '+'}${trSayi(Math.abs(son.kg - ilk.kg), 1)} kg)</p>` : ''}
+      <button class="btn ince" id="kiloBtn" style="margin-top:10px">+ Tartı ekle</button></div>
+    <div class="istat">
+      <div><b>${ort ? '~' + trSayi(ort) : '–'}</b><span>son 7 gün ort. kcal</span></div>
+      <div><b>${gunler.length ? `${tutan}/${gunler.length}` : '–'}</b><span>hedefte kalınan gün</span></div>
+      <div><b>~${trSayi(h.kcal)}</b><span>günlük hedef kcal</span></div>
+      <div><b>${tahmin || '–'}</b><span>${tahmin ? 'bu gidişle hedefe varış' : 'tahmin için 7 gün veri lazım'}</span></div>
+    </div>
+  </div>`;
+}
+function gelisimBagla() {
+  $('#ayarBtn').onclick = () => sekmeGit('ayar');
+  $('#kiloBtn').onclick = () => sheetAc(`<h3>Tartı ekle</h3><form id="kf"><div class="alan"><label>Bugünkü kilon (kg)</label><input id="kk" inputmode="decimal" autofocus></div><button class="btn ana" type="submit">Kaydet</button></form>`, (s) => {
+    s.querySelector('#kf').onsubmit = async (e) => {
+      e.preventDefault(); const kg = sayiAl(s.querySelector('#kk').value);
+      if (!kg || kg < 30 || kg > 300) { toast('Geçerli bir kilo yaz'); return; }
+      sheetKapat(); await V.kiloEkle(bugun(), kg); await V.profilYaz({ profil: { ...profil(), kg } }); toast('Kaydedildi');
+    };
+  });
+}
+
+// ---------- Ayarlar ----------
+function ayarHtml() {
+  const p = profil(), h = H(), e = S.fit?.hedefElle || {};
+  const bekleyen = (S.fit?.claudeNotlar || []).filter((n) => !n.yapildi).length;
+  return `<div class="sayfa">
+    <div class="ust"><button class="ikon-btn geri" id="geri">‹</button><h1>Ayarlar</h1><span style="width:40px"></span></div>
+    <div class="kart">
+      <button class="satir-btn" id="gnc"><span>🔄 Uygulamayı Güncelle</span><span class="rozet">v${SURUM}</span></button>
+      <button class="satir-btn" id="cn"><span>🤖 Claude Notları</span><span class="rozet ${bekleyen ? 'uyari' : ''}">${bekleyen ? bekleyen + ' bekliyor' : '›'}</span></button>
+      <button class="satir-btn" id="pd"><span>👤 Profil</span><span class="soluk kucuk">${p.cinsiyet === 'kadin' ? 'Kadın' : 'Erkek'}, ${p.yas} · ${p.cm} cm · ${trSayi(p.kg, 1)} kg</span></button>
+    </div>
+    <div class="kart"><h2>Günlük hedefler</h2>
+      <p class="kucuk soluk" style="margin-top:0">Hesap: günlük harcaman ~${trSayi(h.harcama)} kcal − 500 açık. Alt sınır ${trSayi(h.taban)} kcal. Protein = hedef kilo × 2 g.</p>
+      <form id="hf"><div class="iki">
+        <div class="alan"><label>Kalori (kcal)</label><input name="kcal" inputmode="numeric" placeholder="${trSayi(h.kcal)}" value="${e.kcal ?? ''}"></div>
+        <div class="alan"><label>Protein (g)</label><input name="protein" inputmode="numeric" placeholder="${h.protein}" value="${e.protein ?? ''}"></div>
+      </div><p class="kucuk soluk" style="margin-top:0">Boş bırakırsan otomatik hesaplanır. Karbonhidrat ~${h.karb} g, yağ ~${h.yag} g.</p>
+      <button class="btn ince" type="submit">Hedefleri kaydet</button></form></div>
+    <div class="kart"><h2>Fotoğraf okuma (Gemini)</h2>
+      <div class="satir-btn" style="border:0;padding-top:0"><span>Durum</span>${S.fit?.geminiAnahtar ? '<span class="rozet tamam">Açık ✓</span>' : '<span class="rozet uyari">Kurulmadı</span>'}</div>
+      <form id="af"><div class="alan"><label>Gemini API anahtarı (aistudio.google.com → Get API key)</label><input id="ak" placeholder="${S.fit?.geminiAnahtar ? '•••• kayıtlı, değiştirmek için yapıştır' : 'AIza…'}" autocomplete="off"></div>
+      <button class="btn ince" type="submit">Anahtarı kaydet</button></form></div>
+    <button class="btn tehlike" id="cik">Çıkış yap</button>
+    <p class="soluk kucuk" style="text-align:center">BPT v${SURUM} · Değerler tahmindir; sağlık sorunun varsa doktoruna danış.</p>
+  </div>`;
+}
+function ayarBagla() {
+  $('#geri').onclick = () => sekmeGit(['bugun', 'antrenman', 'gelisim'].includes(S.onceki) ? S.onceki : 'bugun');
+  $('#gnc').onclick = () => guncelle(true);
+  $('#cn').onclick = () => sekmeGit('claude');
+  $('#pd').onclick = () => { S.profilDuzen = true; ciz(true); scrollTo(0, 0); };
+  $('#hf').onsubmit = async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const kcal = sayiAl(f.get('kcal')), protein = sayiAl(f.get('protein'));
+    if (kcal && kcal < H().taban) { toast(`Kalori ${trSayi(H().taban)} altına inemez`); return; }
+    document.activeElement?.blur();
+    await V.profilYaz({ hedefElle: { ...(kcal ? { kcal } : {}), ...(protein ? { protein } : {}) } });
+    if (!kcal && !protein) await V.alanSil('hedefElle');
+    toast('Hedefler kaydedildi');
+  };
+  $('#af').onsubmit = async (e) => {
+    e.preventDefault(); const k = $('#ak').value.trim();
+    if (!/^AIza[\w-]{20,}$/.test(k)) { toast('Anahtar “AIza” ile başlamalı'); return; }
+    $('#ak').value = ''; document.activeElement?.blur();
+    await V.profilYaz({ geminiAnahtar: k }); toast('Anahtar kaydedildi ✓');
+  };
+  $('#cik').onclick = () => V.cikisYap();
+}
+
+// ---------- Claude Notları ----------
+function claudeHtml() {
+  const notlar = [...(S.fit?.claudeNotlar || [])].sort((a, b) => (a.yapildi - b.yapildi) || (b.zaman - a.zaman));
+  return `<div class="sayfa">
+    <div class="ust"><button class="ikon-btn geri" id="geri">‹</button><h1>Claude Notları</h1><span style="width:40px"></span></div>
+    <p class="soluk kucuk" style="margin-top:0">BPT'de görmek istediğin değişiklikleri buraya yaz. Claude'a “BPT notlarına bak” dediğinde bekleyenleri yapar.</p>
+    <form id="nf" class="kart"><div class="alan"><textarea id="nm" rows="3" placeholder="Örn: Kahvaltıda yumurta sayısını sorsun">${esc(S.cnDuz ? (notlar.find((n) => n.id === S.cnDuz)?.metin || '') : '')}</textarea></div>
+      <button class="btn ana ince" type="submit">${S.cnDuz ? 'Güncelle' : 'Not ekle'}</button>${S.cnDuz ? '<button class="btn ince" type="button" id="nv" style="margin-top:8px">Vazgeç</button>' : ''}</form>
+    <div class="kart">${notlar.length ? notlar.map((n) => `<div class="not ${n.yapildi ? 'yapildi' : ''}" data-id="${n.id}"><button class="tik" data-tik="${n.id}">${n.yapildi ? '✓' : ''}</button><div class="metin">${esc(n.metin)}<div class="soluk kucuk">${new Date(n.zaman).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</div></div><button class="soluk" data-duz="${n.id}">✎</button><button class="soluk" data-sil="${n.id}">✕</button></div>`).join('') : '<div class="bos">Henüz not yok.</div>'}</div>
+  </div>`;
+}
+function claudeBagla() {
+  const notlar = () => [...(S.fit?.claudeNotlar || [])];
+  $('#geri').onclick = () => { S.cnDuz = null; sekmeGit('ayar'); };
+  $('#nf').onsubmit = async (e) => {
+    e.preventDefault(); const m = $('#nm').value.trim(); if (!m) return;
+    $('#nm').value = ''; document.activeElement?.blur();
+    const l = notlar();
+    if (S.cnDuz) { const n = l.find((x) => x.id === S.cnDuz); if (n) n.metin = m; S.cnDuz = null; }
+    else l.push({ id: Math.random().toString(36).slice(2, 10), metin: m, zaman: Date.now(), yapildi: false });
+    await V.profilYaz({ claudeNotlar: l });
+  };
+  if ($('#nv')) $('#nv').onclick = () => { S.cnDuz = null; ciz(true); };
+  app.querySelectorAll('[data-tik]').forEach((b) => (b.onclick = () => V.profilYaz({ claudeNotlar: notlar().map((n) => (n.id === b.dataset.tik ? { ...n, yapildi: !n.yapildi } : n)) })));
+  app.querySelectorAll('[data-duz]').forEach((b) => (b.onclick = () => { S.cnDuz = b.dataset.duz; ciz(true); $('#nm')?.focus(); }));
+  app.querySelectorAll('[data-sil]').forEach((b) => (b.onclick = () => V.profilYaz({ claudeNotlar: notlar().filter((n) => n.id !== b.dataset.sil) })));
+}
+
+// ---------- Güncelleme ----------
+async function yayindakiSurum() {
+  try {
+    const r = await fetch(`js/app.js?t=${Date.now()}`, { cache: 'no-store' });
+    const t = await r.text();
+    return (t.match(/const SURUM = '([^']+)'/) || [])[1] || null;
+  } catch { return null; }
+}
+async function guncelle(elle = false) {
+  const yeni = await yayindakiSurum();
+  if (!elle && (!yeni || yeni === SURUM)) return;
+  if (elle && !yeni) { toast('Kontrol edilemedi, internetini kontrol et'); return; }
+  if (elle && yeni === SURUM) { toast(`Zaten en güncel sürüm (v${SURUM}) ✓`); return; }
+  if (!elle && mesgul()) { toast(`Yeni sürüm var (v${yeni})`, 'Güncelle', () => guncelle(true), 8000); return; }
+  try { const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); for (const k of await caches.keys()) await caches.delete(k); } catch {}
+  location.reload();
+}
+setTimeout(() => guncelle(false), 2500);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  guncelle(false);
+  // gün değiştiyse yeniden çiz + dünü özetle
+  if (S.sonGun && S.sonGun !== bugun()) { dunBakildi = false; dunuOzetle(); }
+  S.sonGun = bugun(); ciz();
+});
+S.sonGun = bugun();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
