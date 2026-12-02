@@ -5,7 +5,7 @@ import { gorselHazirla } from './gorsel.js';
 import { bugununProgrami } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 
-const SURUM = '1.4.0';
+const SURUM = '1.5.0';
 
 // ---------- Durum ----------
 const S = {
@@ -290,8 +290,8 @@ function bugunHtml() {
       <div class="kucuk soluk" style="margin-top:8px">Hedef ~${trSayi(hedef)} · alınan ~${trSayi(top.kcal)}</div></div></div>
     </div>
     ${denge}
+    ${bugunMu && urunler().length ? `<div class="hizli">${urunler().slice(0, 4).map((u, i) => `<button class="hz" data-urun="${i}" aria-label="${esc(u.ad)} ekle">${u.resim ? `<img src="data:image/jpeg;base64,${esc(u.resim)}" alt="">` : `<span class="hz-emoji">${u.tip === 'icecek' ? '☕' : '🍽️'}</span>`}<span class="hz-kcal">~${trSayi(urunKalem(u).kcal)}</span></button>`).join('')}</div>` : ''}
     ${tartiZamani ? `<div class="kart"><h2>Tartıldın mı?</h2><form id="tf" class="btn-satir"><div class="alan" style="flex:1;margin:0"><input id="tk" inputmode="decimal" placeholder="${sonKilo ? trSayi(sonKilo.kg, 1) : 'kg'}"></div><button class="btn ana" style="flex:0 0 110px" type="submit">Kaydet</button></form></div>` : ''}
-    ${bugunMu && urunler().length ? `<div class="kart"><h2>Hızlı ekle</h2><div class="cipler">${urunler().map((u, i) => `<button class="cip" data-urun="${i}">${esc(u.ad)} <span>~${trSayi(urunKalem(u).kcal)}</span></button>`).join('')}</div></div>` : ''}
     <div class="kart"><h2>Öğünler</h2>${ogunler.length ? ogunler.map(ogunSatir).join('') : bugunMu ? `<div class="bos"><span class="buyuk-emoji">📷</span>Yediğin ya da içtiğin her şeyin fotoğrafını çek, gerisini ben hallederim.</div>` : '<div class="bos">Bu gün kayıt yok.</div>'}</div>
     ${bugunMu ? `<p class="soluk kucuk" style="text-align:center">Gün sabah 06:00'da yenilenir, dünün özeti o zaman gelir.</p>` : `<button class="btn" id="gBugun">Bugüne dön</button>`}
   </div>
@@ -337,7 +337,7 @@ function anahtarVar() {
 }
 $('#foto').onchange = async (e) => {
   const file = e.target.files?.[0]; if (!file) return;
-  try { const g = await gorselHazirla(file); if (S.fotoModu === 'etiket') { S.fotoModu = null; etiketTanimla(g.buyuk); } else tanimla({ gorsel: g.buyuk, kucuk: g.kucuk }); }
+  try { const g = await gorselHazirla(file); if (S.fotoModu === 'etiket') { S.fotoModu = null; etiketTanimla(g.buyuk); } else if (S.fotoModu === 'urunResim') { S.fotoModu = null; if (S.urunTaslak) { S.urunTaslak.resim = g.kucuk; ciz(true); } } else tanimla({ gorsel: g.buyuk, kucuk: g.kucuk }); }
   catch (err) { console.error(err); toast('Fotoğraf açılamadı, tekrar dene'); }
 };
 
@@ -687,18 +687,20 @@ function urunFormHtml() {
           <div class="alan"><label>Karb.</label><input name="k" inputmode="decimal" value="${v(u.k)}"></div>
           <div class="alan"><label>Yağ</label><input name="y" inputmode="decimal" value="${v(u.y)}"></div></div>
           <p class="kucuk soluk" style="margin:0">Paketteki tabloyla karşılaştır; yanlış okunan varsa düzelt.</p></div>`}
+      <div class="kart"><h2>Görsel (Bugün sayfasındaki kutu)</h2><div class="btn-satir" style="align-items:center">${u.resim ? `<img class="ur-resim" src="data:image/jpeg;base64,${esc(u.resim)}" alt="">` : ''}<button type="button" class="btn ince" id="ug">📷 ${u.resim ? 'Değiştir' : 'Görsel ekle'}</button></div></div>
       <div class="btn-satir"><button type="button" class="btn" id="uv">İptal</button><button class="btn ana" type="submit">Kaydet</button></div>
     </form></div>`;
 }
 function urunFormBagla() {
   $('#uv').onclick = () => { S.urunTaslak = null; sekmeGit('urunler'); };
   if (!$('#uf')) return;
+  $('#ug').onclick = () => { S.fotoModu = 'urunResim'; const f = $('#foto'); f.value = ''; f.click(); };
   app.querySelectorAll('#ut button').forEach((b) => (b.onclick = () => { S.urunTaslak.tip = b.dataset.t; S.kirli = true; app.querySelectorAll('#ut button').forEach((x) => x.classList.toggle('secili', x === b)); }));
   $('#uf').onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target), u = S.urunTaslak;
     const al = (k) => sayiAl(f.get(k)) ?? 0;
-    const yeni = { ad: String(f.get('ad')).trim(), tip: u.tip, porsiyon: al('porsiyon') };
+    const yeni = { ad: String(f.get('ad')).trim(), tip: u.tip, porsiyon: al('porsiyon'), ...(u.resim ? { resim: u.resim } : {}), ...(u.not ? { not: u.not } : {}) };
     if (u.elle) Object.assign(yeni, { birim: u.tip === 'icecek' ? 'ml' : 'g', porsiyonKcal: al('porsiyonKcal'), porsiyonP: al('porsiyonP'), porsiyonK: al('porsiyonK'), porsiyonY: al('porsiyonY') });
     else Object.assign(yeni, { birim: u.birim, kcal: al('kcal'), p: al('p'), k: al('k'), y: al('y') });
     if (!yeni.ad || !(yeni.porsiyon > 0)) { toast('Ad ve miktar gerekli'); return; }
