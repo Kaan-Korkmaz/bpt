@@ -6,7 +6,7 @@ import { programGunu, seans, cezalar, seansYapildi, akisIlerle, testHaftasi, DIN
 import { kiloGrafigi } from './grafik.js';
 import { animSvg } from './animasyon.js';
 
-const SURUM = '1.12.1';
+const SURUM = '1.12.2';
 
 // ---------- Durum ----------
 const S = {
@@ -308,7 +308,7 @@ function bugunHtml() {
     ${bugunMu && urunler().length ? `<div class="hizli">${urunler().slice(0, 8).map((u, i) => `<button class="hz" data-urun="${i}" aria-label="${esc(u.ad)} ekle">${kutuIcerik(u)}<span class="hz-kcal">~${trSayi(urunKalem(u).kcal)}</span></button>`).join('')}</div>` : ''}
     ${bugunMu ? `<div class="kart su"><span>💧 Su</span><div class="su-bar">${Array.from({ length: SU_HEDEF }, (_, i) => `<i class="${i < suBugun ? 'dolu' : ''}"></i>`).join('')}</div><b>${suBugun}/${SU_HEDEF}</b><button class="ikon-btn" id="suEksi" aria-label="Bir bardak çıkar">−</button><button class="ikon-btn su-arti" id="suArti" aria-label="Bir bardak su ekle">+</button></div>` : ''}
     ${tartiZamani ? `<div class="kart"><h2>Tartıldın mı?</h2><form id="tf" class="btn-satir"><div class="alan" style="flex:1;margin:0"><input id="tk" inputmode="decimal" placeholder="kilo ${sonKilo ? trSayi(sonKilo.kg, 1) : ''}"></div><div class="alan" style="flex:1;margin:0"><input id="tb" inputmode="decimal" placeholder="bel cm${sonKilo?.bel ? ' ' + sonKilo.bel : ''}"></div><button class="btn ana" style="flex:0 0 90px" type="submit">Kaydet</button></form><p class="kucuk soluk" style="margin:6px 0 0">Bel: göbek hizasından, nefes verince mezurayla.</p></div>` : ''}
-    <div class="kart"><h2>Öğünler</h2>${ogunler.length ? ogunler.map(ogunSatir).join('') : bugunMu ? `<div class="bos"><span class="buyuk-emoji">📷</span>Yediğin ya da içtiğin her şeyin fotoğrafını çek, gerisini ben hallederim.</div>` : '<div class="bos">Bu gün kayıt yok.</div>'}</div>
+    <div class="kart"><h2>Öğünler</h2>${ogunler.length ? [...ogunler].reverse().map(ogunSatir).join('') : bugunMu ? `<div class="bos"><span class="buyuk-emoji">📷</span>Yediğin ya da içtiğin her şeyin fotoğrafını çek, gerisini ben hallederim.</div>` : '<div class="bos">Bu gün kayıt yok.</div>'}</div>
     ${bugunMu ? `<p class="soluk kucuk" style="text-align:center">Gün sabah 06:00'da yenilenir, dünün özeti o zaman gelir.</p>` : `<button class="btn" id="gBugun">Bugüne dön</button>`}
   </div>
   ${bugunMu ? `<div class="cubuk-alt"><form class="ic" id="yf"><button type="button" class="foto-btn" id="fotoBtn" aria-label="Fotoğraf çek">${IK.kamera}</button><input class="yaz" id="yazi" placeholder="ya da yaz: 2 şekerli çay" enterkeyhint="send" autocomplete="off"><button class="gonder" type="submit" aria-label="Gönder">↑</button></form></div>` : ''}`;
@@ -927,7 +927,7 @@ function urunFormBagla() {
     else Object.assign(yeni, { birim: u.birim, kcal: al('kcal'), p: al('p'), k: al('k'), y: al('y') });
     if (!yeni.ad || !(yeni.porsiyon > 0)) { toast('Ad ve miktar gerekli'); return; }
     const l = [...urunler()];
-    if (u.indeks != null) l[u.indeks] = yeni; else l.push(yeni);
+    if (u.indeks != null) l[u.indeks] = yeni; else l.unshift(yeni); // yeni ürün en üstte (Hızlı ekle'de de ilk sırada)
     document.activeElement?.blur();
     await V.profilYaz({ urunler: l });
     S.urunTaslak = null; sekmeGit('urunler');
