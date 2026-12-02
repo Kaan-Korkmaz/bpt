@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { urunKalem, kalemOranUygula, gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
+import { haftaOzeti, urunKalem, kalemOranUygula, gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
 
 test('bmr erkek', () => assert.equal(bmr({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30 }), 1880));
 test('bmr kadin', () => assert.equal(bmr({ cinsiyet: 'kadin', kg: 70, cm: 165, yas: 30 }), 1420.25));
@@ -19,27 +19,6 @@ test('porsiyon büyük', () => assert.deepEqual(
 test('gün toplamı', () => assert.deepEqual(
   gunToplam([{ toplam: { kcal: 100, p: 1, k: 2, y: 3 } }, { toplam: { kcal: 50, p: 1, k: 1, y: 1 } }]),
   { kcal: 150, p: 2, k: 3, y: 4 }));
-test('devir 3 güne bölünür', () => {
-  const r = gunlukHedefler([{ tarih: '2026-12-01', alinan: 2056 }, { tarih: '2026-12-02', alinan: 1600 }], 1756, 1500);
-  assert.equal(r['2026-12-02'].devir, 100); assert.equal(r['2026-12-02'].hedef, 1656);
-  assert.equal(r['2026-12-03'].devir, 100); assert.equal(r['2026-12-04'].devir, 100);
-});
-test('devir tabanı delmez', () => {
-  const r = gunlukHedefler([{ tarih: '2026-12-01', alinan: 4000 }], 1756, 1500);
-  assert.equal(r['2026-12-02'].hedef, 1500);
-});
-test('eksik alım devretmez', () => {
-  const r = gunlukHedefler([{ tarih: '2026-12-01', alinan: 1000 }], 1756, 1500);
-  assert.equal(r['2026-12-02']?.devir ?? 0, 0);
-});
-test('kayıtsız gün devir üretmez', () => {
-  const r = gunlukHedefler([{ tarih: '2026-12-01', alinan: 1756 }, { tarih: '2026-12-05', alinan: 1756 }], 1756, 1500);
-  assert.equal(r['2026-12-05'].devir, 0);
-});
-test('ay sonu geçişi', () => {
-  const r = gunlukHedefler([{ tarih: '2026-11-30', alinan: 2056 }], 1756, 1500);
-  assert.equal(r['2026-12-01'].devir, 100); assert.equal(r['2026-12-02'].devir, 100);
-});
 test('koç: hedefe indiren en küçük öğün', () => {
   const o = [{ id: 'a', ad: 'Pilav', kcal: 700 }, { id: 'b', ad: 'Kek', kcal: 300 }, { id: 'c', ad: 'Çay', kcal: 40 }];
   const k = kocHesap(o, 800);
@@ -65,3 +44,28 @@ test('üründen kalem: 2 g granül kahve', () => assert.deepEqual(
   { ad: 'Granül Kahve', tip: 'icecek', birim: 'g', gram: 2, kcal: 2, p: 0, k: 0, y: 0, urun: true }));
 test('üründen kalem: kremalı 18 g', () => assert.equal(urunKalem({ ad: 'Kremalı', birim: 'g', kcal: 520, p: 3, k: 60, y: 30, porsiyon: 18 }).kcal, 94));
 test('üründen kalem: elle porsiyon kcal (çay)', () => assert.equal(urunKalem({ ad: 'Çay', porsiyonKcal: 2, tip: 'icecek' }).kcal, 2));
+
+test('fazla tamamen ertesi güne geçer', () => {
+  const r = gunlukHedefler([{ tarih: '2026-12-01', alinan: 2056 }, { tarih: '2026-12-02', alinan: 1456 }], 1756, 1200);
+  assert.equal(r['2026-12-02'].devir, 300); assert.equal(r['2026-12-02'].hedef, 1456);
+  assert.equal(r['2026-12-03'].devir, 0);
+});
+test('tabana takılan borç kaybolmaz, sonraki güne geçer', () => {
+  const r = gunlukHedefler([{ tarih: '2026-12-01', alinan: 2756 }, { tarih: '2026-12-02', alinan: 1200 }], 1756, 1200);
+  assert.equal(r['2026-12-02'].devir, 1000); assert.equal(r['2026-12-02'].hedef, 1200);
+  assert.equal(r['2026-12-03'].devir, 444); assert.equal(r['2026-12-03'].hedef, 1312);
+});
+test('hedefin altında kalmak borç doğurmaz', () => {
+  const r = gunlukHedefler([{ tarih: '2026-12-01', alinan: 1000 }], 1756, 1200);
+  assert.equal(r['2026-12-02']?.devir ?? 0, 0);
+});
+test('kayıtsız günde borç olduğu gibi taşınır', () => {
+  const r = gunlukHedefler([{ tarih: '2026-12-01', alinan: 2056 }, { tarih: '2026-12-03', alinan: 1756 }], 1756, 1200);
+  assert.equal(r['2026-12-03'].devir, 300);
+});
+test('ay sonu geçişi', () => assert.equal(gunlukHedefler([{ tarih: '2026-11-30', alinan: 2056 }], 1756, 1200)['2026-12-01'].devir, 300));
+test('alt sınır elle 1200', () => assert.equal(hedefler({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30, hedefKg: 78 }, { taban: 1200 }).taban, 1200));
+test('haftalık açık özeti', () => {
+  const o = haftaOzeti([{ tarih: '2026-11-30', alinan: 2056 }, { tarih: '2026-12-01', alinan: 1600 }], 2256, 1756);
+  assert.deepEqual(o, { gun: 2, planlanan: 1000, verilen: 856, eksik: 144 });
+});

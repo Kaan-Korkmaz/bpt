@@ -1,11 +1,11 @@
 import * as V from './veri.js';
-import { urunKalem, hedefler, porsiyonUygula, kalemOranUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
+import { haftaOzeti, urunKalem, hedefler, porsiyonUygula, kalemOranUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
 import { yemekTani, kocMetni, etiketOku } from './gemini.js';
 import { gorselHazirla } from './gorsel.js';
 import { bugununProgrami } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 
-const SURUM = '1.5.0';
+const SURUM = '1.6.0';
 
 // ---------- Durum ----------
 const S = {
@@ -266,18 +266,28 @@ function bugunHtml() {
   const gun = `<div class="gun-sec"><button class="ikon-btn" id="gGeri" ${geriOk ? '' : 'disabled'} aria-label="Önceki gün">‹</button>
     <div class="gun-orta"><h1>${baslik}</h1><div class="alt-baslik">${tarihYazi(t)}</div></div>
     <button class="ikon-btn" id="gIleri" ${yarinMi ? 'disabled' : ''} aria-label="Sonraki gün">›</button></div>`;
-  // Kalori dengesi: önceki günlerden gelen, bugün, sonraki güne geçen
-  const azalan = h.kcal - hedef;
-  const yarinaGecen = Math.min(yarin.devir, h.kcal - yarin.hedef); // sonraki günün hedefinden düşülecek toplam
+  // Kalori dengesi: önceki günlerden kalan borç (fazla), bugün düşülen, yarına geçen
+  const dusulen = h.kcal - hedef;
+  const tabanaTakildi = devir > dusulen;
+  const yarinBorc = yarin.devir;
+  // Bu hafta (Pazartesiden dünkü güne kadar, kaydı olan günler): planlanan açık vs verilen açık
+  const [yy, aa, gg] = t.split('-').map(Number);
+  const pzt = gunKaydir(t, -((new Date(yy, aa - 1, gg, 12).getDay() + 6) % 7));
+  const hGun = gunListesi().filter((g) => g.tarih >= pzt && g.tarih < (bugunMu ? t : gunKaydir(t, 1)));
+  const hf = haftaOzeti(hGun, h.harcama, h.kcal);
   const denge = `<div class="kart denge"><h2>Kalori dengesi</h2>
     <div class="d-satir"><span>Normal hedefin</span><b>~${trSayi(h.kcal)}</b></div>
-    <div class="d-satir"><span>Önceki günlerden gelen fazla</span><b class="${azalan > 0 ? 'eksi' : ''}">${azalan > 0 ? '−' + trSayi(azalan) : '0'}</b></div>
+    <div class="d-satir"><span>Önceki günlerden kalan fazla</span><b class="${devir > 0 ? 'eksi' : ''}">${devir > 0 ? trSayi(devir) : '0'}</b></div>
+    ${devir > 0 ? `<div class="d-satir"><span>${bugunMu ? 'Bugün düşülen' : 'O gün düşülen'}</span><b class="eksi">−${trSayi(dusulen)}</b></div>` : ''}
     <div class="d-satir toplam"><span>${bugunMu ? 'Bugünün hedefi' : 'O günün hedefi'}</span><b>~${trSayi(hedef)}</b></div>
+    ${tabanaTakildi ? `<p class="kucuk" style="color:var(--k);margin:2px 0 6px">Alt sınır ${trSayi(h.taban)} kcal; düşülemeyen ${trSayi(devir - dusulen)} kcal sonraki güne geçti.</p>` : ''}
     ${!yarinMi ? `<div class="d-satir"><span>${bugunMu ? 'Şu ana kadar' : 'Alınan'}</span><b>~${trSayi(top.kcal)}</b></div>
     <div class="d-satir"><span>${kalan < 0 ? 'Hedefi aştın' : bugunMu ? 'Kalan' : 'Hedefin altında'}</span><b class="${kalan < 0 ? 'eksi' : 'arti'}">${kalan < 0 ? '+' + trSayi(-kalan) : trSayi(kalan)}</b></div>
-    <div class="d-satir"><span>${bugunMu ? 'Yarının hedefinden düşülecek' : 'Ertesi güne düşülen'}</span><b class="${yarinaGecen > 0 ? 'eksi' : ''}">${yarinaGecen > 0 ? '−' + trSayi(yarinaGecen) : '0'}</b></div>
-    <p class="kucuk soluk" style="margin:8px 0 0">Fazla, 3 güne eşit bölünerek düşülür; hedef hiçbir gün ${trSayi(h.taban)} kcal altına inmez.</p>` : ''}
-    ${devir > 0 && h.kcal - devir < h.taban ? '<p class="kucuk" style="color:var(--k);margin:6px 0 0">Alt sınıra takıldı, fazlası düşülmedi.</p>' : ''}
+    <div class="d-satir"><span>${bugunMu ? 'Şu an yarına geçecek fazla' : 'Ertesi güne geçen fazla'}</span><b class="${yarinBorc > 0 ? 'eksi' : ''}">${yarinBorc > 0 ? trSayi(yarinBorc) : '0'}</b></div>` : ''}
+    ${hf.gun ? `<div class="hafta-ozet"><b>Bu hafta (${hf.gun} gün)</b>
+      <div class="d-satir"><span>Vermen gereken açık</span><b>${trSayi(hf.planlanan)}</b></div>
+      <div class="d-satir"><span>Verdiğin açık</span><b class="${hf.verilen >= hf.planlanan ? 'arti' : ''}">${trSayi(hf.verilen)}</b></div>
+      <div class="d-satir"><span>${hf.eksik > 0 ? 'Eksik kalan' : 'Hedefte ✓'}</span><b class="${hf.eksik > 0 ? 'eksi' : 'arti'}">${hf.eksik > 0 ? `${trSayi(hf.eksik)} (~${trSayi(kgKarsiligi(hf.eksik), 2)} kg)` : '+' + trSayi(hf.verilen - hf.planlanan)}</b></div></div>` : ''}
   </div>`;
   if (yarinMi) return `<div class="sayfa">${gun}${denge}<div class="kart bos"><span class="buyuk-emoji">🌅</span>Yarın sabah 06:00'da başlar.</div></div>`;
   return `<div class="sayfa ${bugunMu ? 'cubuklu' : ''}">
@@ -463,8 +473,7 @@ function sayisalMetin(k) {
       const kalir = k.oneri.kcal >= fark;
       s += `${k.oneri.ad} (~${trSayi(k.oneri.kcal)} kcal) olmasaydı ${kalir ? 'hedefte kalırdın' : 'hedefe çok yaklaşırdın'} ve ~${trSayi(kgKarsiligi(k.oneri.kcal), 2)} kg daha verecektin. `;
     }
-    const pay = Math.round(fark / 3);
-    s += `Fazlanın ~${trSayi(pay)} kcal'si önümüzdeki 3 güne bölündü.`;
+    s += `Bu ~${trSayi(fark)} kcal ertesi günün hedefinden düşülecek.`;
   } else {
     s += `Hedefin ~${trSayi(-fark)} kcal altında kaldın, bugün ~${trSayi(kgKarsiligi(H().harcama - k.alinan), 2)} kg yağ yaktın sayılır. 💪`;
   }
@@ -584,10 +593,11 @@ function ayarHtml() {
       <button class="satir-btn" id="pd"><span>👤 Profil</span><span class="soluk kucuk">${p.cinsiyet === 'kadin' ? 'Kadın' : 'Erkek'}, ${p.yas} · ${p.cm} cm · ${trSayi(p.kg, 1)} kg</span></button>
     </div>
     <div class="kart"><h2>Günlük hedefler</h2>
-      <p class="kucuk soluk" style="margin-top:0">Hesap: günlük harcaman ~${trSayi(h.harcama)} kcal − 500 açık. Alt sınır ${trSayi(h.taban)} kcal. Protein = hedef kilo × 2 g.</p>
-      <form id="hf"><div class="iki">
+      <p class="kucuk soluk" style="margin-top:0">Hesap: günlük harcaman ~${trSayi(h.harcama)} kcal − 500 açık. Önceki günlerin fazlası düşülse bile hedef alt sınırın altına inmez. Protein = hedef kilo × 2 g.</p>
+      <form id="hf"><div class="uc">
         <div class="alan"><label>Kalori (kcal)</label><input name="kcal" inputmode="numeric" placeholder="${trSayi(h.kcal)}" value="${e.kcal ?? ''}"></div>
         <div class="alan"><label>Protein (g)</label><input name="protein" inputmode="numeric" placeholder="${h.protein}" value="${e.protein ?? ''}"></div>
+        <div class="alan"><label>Alt sınır (kcal)</label><input name="taban" inputmode="numeric" placeholder="${trSayi(h.taban)}" value="${e.taban ?? ''}"></div>
       </div><p class="kucuk soluk" style="margin-top:0">Boş bırakırsan otomatik hesaplanır. Karbonhidrat ~${h.karb} g, yağ ~${h.yag} g.</p>
       <button class="btn ince" type="submit">Hedefleri kaydet</button></form></div>
     <div class="kart"><h2>Fotoğraf okuma (Gemini)</h2>
@@ -606,11 +616,13 @@ function ayarBagla() {
   $('#pd').onclick = () => { S.profilDuzen = true; ciz(true); scrollTo(0, 0); };
   $('#hf').onsubmit = async (e) => {
     e.preventDefault(); const f = new FormData(e.target);
-    const kcal = sayiAl(f.get('kcal')), protein = sayiAl(f.get('protein'));
-    if (kcal && kcal < H().taban) { toast(`Kalori ${trSayi(H().taban)} altına inemez`); return; }
+    const kcal = sayiAl(f.get('kcal')), protein = sayiAl(f.get('protein')), taban = sayiAl(f.get('taban'));
+    if (taban && (taban < 1000 || taban > 3000)) { toast('Alt sınır 1.000–3.000 kcal arası olmalı'); return; }
+    const altSinir = taban || hedefler(profil(), {}).taban;
+    if (kcal && kcal < altSinir) { toast(`Kalori ${trSayi(altSinir)} altına inemez`); return; }
     document.activeElement?.blur();
-    await V.profilYaz({ hedefElle: { ...(kcal ? { kcal } : {}), ...(protein ? { protein } : {}) } });
-    if (!kcal && !protein) await V.alanSil('hedefElle');
+    await V.profilYaz({ hedefElle: { ...(kcal ? { kcal } : {}), ...(protein ? { protein } : {}), ...(taban ? { taban } : {}) } });
+    if (!kcal && !protein && !taban) await V.alanSil('hedefElle');
     toast('Hedefler kaydedildi');
   };
   $('#af').onsubmit = async (e) => {

@@ -207,3 +207,6 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .hz-kcal { position: absolute; right: 5px; bottom: 5px; font-size: 11px; font-weight: 700; background: #0b0d10cc; color: var(--vurgu); padding: 2px 6px; border-radius: 8px; }
 .hz:active { transform: scale(.94); outline: 2px solid var(--vurgu); }
 .ur-resim { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; flex: none !important; }
+.uc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hafta-ozet { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--cizgi); }
+.hafta-ozet > b { font-size: 13px; color: var(--soluk); text-transform: uppercase; letter-spacing: .05em; }

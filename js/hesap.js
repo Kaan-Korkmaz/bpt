@@ -4,7 +4,6 @@ export const ACIK = 500;              // AHA/ACC/TOS 2013
 export const KCAL_KG = 7700;          // ~1 kg yağ
 export const PROTEIN_GKG = 2.0;       // ISSN 1,6–2,2 g/kg aralığı, hedef kilo üzerinden
 export const YAG_ORAN = 0.25;
-export const DEVIR_GUN = 3;
 export const PORSIYON = { kucuk: 0.7, normal: 1, buyuk: 1.3 };
 
 const sayi = (x) => typeof x === 'number' && Number.isFinite(x) && x > 0;
@@ -19,7 +18,7 @@ export function profilTamam(p) {
 
 export function hedefler(p, elle = {}) {
   const harcama = Math.round(bmr(p) * AKTIVITE);
-  const taban = p.cinsiyet === 'kadin' ? 1200 : 1500;
+  const taban = sayi(elle.taban) ? Math.round(elle.taban) : (p.cinsiyet === 'kadin' ? 1200 : 1500);
   const kcal = sayi(elle.kcal) ? Math.round(elle.kcal) : Math.max(taban, harcama - ACIK);
   const protein = sayi(elle.protein) ? Math.round(elle.protein) : Math.round(p.hedefKg * PROTEIN_GKG);
   const yag = Math.round((kcal * YAG_ORAN) / 9);
@@ -54,25 +53,32 @@ function gunEkle(tarih, n) {
   return tarihAnahtar(new Date(y, a - 1, g + n, 12));
 }
 
-// gunler: [{tarih, alinan}] — yalnız kaydı olan günler
+// gunler: [{tarih, alinan}] — yalnız kaydı olan günler.
+// Hedefin üstündeki fazla (kalori borcu) TAMAMEN ertesi günün hedefinden düşülür; hedef tabanın altına inemezse
+// kalan borç kaybolmaz, bir sonraki güne geçer. Kayıtsız günde borç olduğu gibi taşınır. Hedefin altında kalmak borç doğurmaz.
 export function gunlukHedefler(gunler, hedefKcal, taban) {
   const sirali = [...gunler].sort((a, b) => a.tarih.localeCompare(b.tarih));
-  const devir = {};
   const sonuc = {};
-  for (const g of sirali) {
-    const d = devir[g.tarih] || 0;
-    const hedef = Math.max(taban, hedefKcal - d);
-    sonuc[g.tarih] = { hedef, devir: d, alinan: g.alinan };
-    const fazla = g.alinan - hedef;
-    if (fazla > 0) {
-      const pay = Math.round(fazla / DEVIR_GUN);
-      for (let i = 1; i <= DEVIR_GUN; i++) { const t = gunEkle(g.tarih, i); devir[t] = (devir[t] || 0) + pay; }
-    }
-  }
-  for (const [t, d] of Object.entries(devir)) {
-    if (!sonuc[t]) sonuc[t] = { hedef: Math.max(taban, hedefKcal - d), devir: d, alinan: null };
+  if (!sirali.length) return sonuc;
+  const alinan = Object.fromEntries(sirali.map((g) => [g.tarih, g.alinan]));
+  const son = gunEkle(sirali.at(-1).tarih, 1);
+  let borc = 0;
+  for (let t = sirali[0].tarih; t <= son; t = gunEkle(t, 1)) {
+    const hedef = Math.max(taban, hedefKcal - borc);
+    const dusulen = hedefKcal - hedef;
+    sonuc[t] = { hedef, devir: borc, alinan: alinan[t] ?? null };
+    if (alinan[t] == null) continue; // kayıt yok: borç aynen sonraki güne
+    borc = Math.max(0, borc - Math.max(0, dusulen)) + Math.max(0, alinan[t] - hedef);
   }
   return sonuc;
+}
+
+// Seçilen günlerdeki planlanan açık (harcama − hedef) ile gerçekte verilen açık (harcama − alınan) farkı
+export function haftaOzeti(gunler, harcama, hedefKcal) {
+  const gun = gunler.length;
+  const planlanan = Math.round((harcama - hedefKcal) * gun);
+  const verilen = Math.round(gunler.reduce((t, g) => t + (harcama - g.alinan), 0));
+  return { gun, planlanan, verilen, eksik: Math.max(0, planlanan - verilen) };
 }
 
 export function kgKarsiligi(kcal) { return kcal / KCAL_KG; }
