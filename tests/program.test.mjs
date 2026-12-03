@@ -80,3 +80,9 @@ import { testHaftasi } from '../js/program.js';
 test('güç testi: başlangıç ve her 4 haftada bir + son hafta', () => {
   assert.deepEqual([1, 2, 4, 8, 12, 13, 24, 26].map(testHaftasi), [true, false, true, true, true, false, true, true]);
 });
+
+import { akisGeri } from '../js/program.js';
+test('akış geri: tur içinde önceki hareket', () => assert.deepEqual(akisGeri({ tur: 1, i: 2, asama: 'hareket' }, 3), { tur: 1, i: 1, asama: 'hareket' }));
+test('akış geri: dinlenmeden önceki turun son hareketine', () => assert.deepEqual(akisGeri({ tur: 2, i: 0, asama: 'dinlen' }, 3), { tur: 1, i: 2, asama: 'hareket' }));
+test('akış geri: turun ilk hareketinden önceki turun son hareketine', () => assert.deepEqual(akisGeri({ tur: 2, i: 0, asama: 'hareket' }, 3), { tur: 1, i: 2, asama: 'hareket' }));
+test('akış geri: en baştaysa yerinde kalır', () => assert.deepEqual(akisGeri({ tur: 1, i: 0, asama: 'hareket' }, 3), { tur: 1, i: 0, asama: 'hareket' }));

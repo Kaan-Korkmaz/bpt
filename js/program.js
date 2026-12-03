@@ -98,6 +98,12 @@ export function akisIlerle(st, turSayisi, hareketSayisi) {
   if (st.tur < turSayisi) return { tur: st.tur + 1, i: 0, asama: 'dinlen' };
   return { tur: st.tur, i: st.i, asama: 'bitti' };
 }
+// Bir önceki harekete dön (yanlış "Yaptım" için). Dinlenmeden/turun ilk hareketinden önceki turun son hareketine.
+export function akisGeri(st, hareketSayisi) {
+  if (st.asama === 'hareket' && st.i > 0) return { tur: st.tur, i: st.i - 1, asama: 'hareket' };
+  if ((st.asama === 'hareket' || st.asama === 'dinlen') && st.tur > 1) return { tur: st.tur - 1, i: hareketSayisi - 1, asama: 'hareket' };
+  return { tur: st.tur, i: st.i, asama: st.asama };
+}
 export const DINLENME_SN = 45;
 
 // Aylık güç testi haftaları: başlangıç, her 4 haftada bir ve son hafta

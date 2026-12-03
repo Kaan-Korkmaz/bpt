@@ -2,11 +2,11 @@ import * as V from './veri.js';
 import { ekKalem, ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, hedefler, porsiyonUygula, kalemOranUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
 import { yemekTani, kocMetni, etiketOku } from './gemini.js';
 import { gorselHazirla } from './gorsel.js';
-import { programGunu, seans, cezalar, seansYapildi, akisIlerle, testHaftasi, DINLENME_SN, SEANS_AD, FAZ_AD, TOPLAM_HAFTA } from './program.js';
+import { programGunu, seans, cezalar, seansYapildi, akisIlerle, akisGeri, testHaftasi, DINLENME_SN, SEANS_AD, FAZ_AD, TOPLAM_HAFTA } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 import { animSvg } from './animasyon.js';
 
-const SURUM = '1.14.0';
+const SURUM = '1.15.0';
 
 // ---------- Durum ----------
 const S = {
@@ -714,13 +714,14 @@ function akisHtml() {
       <p>${a.ad === 'ceza' ? 'Borç kapandı. Bugünün seanslarını da unutma.' : a.hepsi ? 'İki seans da tamam. Helal olsun 💪' : a.ad === 'ogle' ? 'Akşam 10 dakika daha var. Şimdi whey zamanı 🥤' : 'Öğlen seansını da unutma.'}</p>
       <button class="btn ana" id="akisTamam">Tamam</button></div></div>`;
   }
+  const geriBtn = a.tur > 1 || a.i > 0 ? '<button class="btn ince akis-geri" id="akisGeri">‹ Önceki harekete dön</button>' : '';
   if (a.asama === 'dinlen') {
     const sonraki = p.hareketler[0];
     return `<div class="sayfa akis">${ilerleme}<div class="akis-dinlen">
       <p class="soluk">Dinlen</p>
       <div class="sayac-halka" id="halkaSayac"><span id="sayac">${DINLENME_SN}</span></div>
       <p>Sıradaki: <b>${a.tur}. tur</b> · ${esc(sonraki.ad)}</p>
-      <button class="btn" id="akisAtla">Dinlenmeyi atla</button></div></div>`;
+      <button class="btn" id="akisAtla">Dinlenmeyi atla</button>${geriBtn}</div></div>`;
   }
   const h = p.hareketler[a.i];
   const miktar = h.birim === 'sn' ? `${h.miktar} saniye` : `${h.miktar} tekrar${h.tek ? '<small>her kol / bacak için</small>' : ''}`;
@@ -730,7 +731,7 @@ function akisHtml() {
       <p class="nasil">${esc(h.nasil)}</p>
       <a class="btn ince" href="${esc(h.video)}" target="_blank" rel="noopener">▶ Nasıl yapılır videosu</a></div>
     ${h.birim === 'sn' ? (a.bitis ? `<div class="sayac-halka" id="halkaSayac"><span id="sayac">${h.miktar}</span></div>` : `<button class="btn ana akis-buyuk" id="akisSure">⏱ ${h.miktar} sn başlat</button>`) : `<button class="btn ana akis-buyuk" id="akisYaptim">✓ Yaptım</button>`}
-    <p class="soluk kucuk" style="text-align:center">Sıradaki: ${esc(sonraki)}</p></div>`;
+    <p class="soluk kucuk" style="text-align:center">Sıradaki: ${esc(sonraki)}</p>${geriBtn}</div>`;
 }
 function akisBagla() {
   const a = S.akis;
@@ -739,6 +740,7 @@ function akisBagla() {
     clearInterval(akisSaat); akisSaat = null; S.akis = null; ekranAcikTut(false); ciz(true);
   };
   if ($('#akisTamam')) $('#akisTamam').onclick = () => { S.akis = null; ciz(true); scrollTo(0, 0); };
+  if ($('#akisGeri')) $('#akisGeri').onclick = () => { clearInterval(akisSaat); akisSaat = null; Object.assign(a, akisGeri(a, a.plan.hareketler.length), { bitis: null }); ciz(true); scrollTo(0, 0); };
   if ($('#akisYaptim')) $('#akisYaptim').onclick = () => { bip(); akisIleri(); };
   if ($('#akisSure')) $('#akisSure').onclick = () => { bip(); const h = a.plan.hareketler[a.i]; a.bitis = 1; ciz(true); sayacKur(h.miktar, akisIleri); };
   if (a.asama === 'dinlen') { $('#akisAtla').onclick = akisIleri; if (!akisSaat) sayacKur(DINLENME_SN, akisIleri); }

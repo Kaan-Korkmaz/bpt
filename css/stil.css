@@ -290,3 +290,5 @@ div.btn.yapildi { cursor: default; margin-top: 12px; }
 .test-tablo th { text-align: left; color: var(--soluk); font-weight: 600; font-size: 12px; padding: 4px; }
 .test-tablo td { padding: 6px 4px; border-top: 1px solid var(--cizgi); font-variant-numeric: tabular-nums; }
 .test-tablo small.arti { color: var(--yesil); } .test-tablo small.eksi { color: var(--kirmizi); }
+
+.akis-geri { width: 100%; margin-top: 10px; background: transparent; }
