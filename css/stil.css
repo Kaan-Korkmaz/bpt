@@ -296,3 +296,14 @@ div.btn.yapildi { cursor: default; margin-top: 12px; }
 /* v1.15.1: koç özeti cümle cümle okunur */
 .koc ul.sayisal { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 5px; font-weight: 500; }
 .koc ul.sayisal li:first-child { font-weight: 700; }
+/* v1.16 — Kalori dengesi katlanır; hızlı ürün kutusunda ad */
+details.denge > summary { display: flex; align-items: center; gap: 10px; list-style: none; cursor: pointer; }
+details.denge > summary::-webkit-details-marker { display: none; }
+details.denge > summary h2 { margin: 0; flex: 1; }
+details.denge .d-ozet { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--soluk); }
+details.denge .d-ok { font-style: normal; font-size: 20px; color: var(--soluk); transition: transform .15s; }
+details.denge[open] .d-ok { transform: rotate(90deg); }
+details.denge[open] > summary { margin-bottom: 8px; }
+details.denge[open] .d-ozet { display: none; }
+.hz-ad { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 5px 4px; font-size: 10.5px; font-weight: 700; color: #fff; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(transparent, #0b0d10e6); }
+.hz .hz-kcal { top: 5px; bottom: auto; }
