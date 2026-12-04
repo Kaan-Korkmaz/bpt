@@ -1,5 +1,5 @@
-﻿// BPT service worker â€” aÄŸ Ã¶ncelikli, Ã§evrimdÄ±ÅŸÄ±ysa Ã¶nbellek
-const SURUM = 'bpt-v22';
+// BPT service worker: ağ öncelikli, çevrimdışıysa önbellek
+const SURUM = 'bpt-v23';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
@@ -9,7 +9,7 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.search) return; // ?t= sÃ¼rÃ¼m kontrolÃ¼ Ã¶nbelleÄŸe girmez
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.search) return; // ?t= sürüm kontrolü önbelleğe girmez
   e.respondWith((async () => {
     try {
       const r = await fetch(e.request, { cache: 'no-cache' });

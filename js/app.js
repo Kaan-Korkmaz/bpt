@@ -6,7 +6,7 @@ import { programGunu, seans, cezalar, seansYapildi, akisIlerle, akisGeri, testHa
 import { kiloGrafigi } from './grafik.js';
 import { animSvg } from './animasyon.js';
 
-const SURUM = '1.15.0';
+const SURUM = '1.15.1';
 
 // ---------- Durum ----------
 const S = {
@@ -246,10 +246,12 @@ function ogunSatir(o) {
   const ipucu = tasarruf >= 10 ? `<div class="ipucu">💡 ${alt.map((y) => esc(y.alternatif.ad)).join(', ')} olsaydı ~${trSayi(tasarruf)} kcal daha az</div>` : '';
   return `<button class="ogun" data-id="${o.id}">${img}<div class="bilgi"><div class="ad">${esc(ad)}</div><div class="ic">${saatYazi(o.zaman)} · P ${Math.round(o.toplam?.p || 0)} · K ${Math.round(o.toplam?.k || 0)} · Y ${Math.round(o.toplam?.y || 0)}</div>${ipucu}</div><span class="kcal">~${trSayi(o.toplam?.kcal || 0)}</span></button>`;
 }
+// Özet metnini cümle cümle ayırır ("2.090" içindeki nokta bölünmez: ardından boşluk yok)
+const cumleler = (m) => String(m || '').split(' ').reduce((l, k) => { if (!l.length || /[.!?]$/.test(l.at(-1))) l.push(k); else l[l.length - 1] += ' ' + k; return l; }, []).filter((c) => c.trim());
 function kocKart(oz, baslik, kapatId) {
   if (!oz) return '';
   return `<div class="kart koc"><div class="baslik"><b>🏋️ ${esc(baslik)}</b>${kapatId ? `<button class="soluk" data-kapat="${kapatId}">✕</button>` : ''}</div>
-    <p class="sayisal">${esc(oz.sayisal)}</p>${oz.metin ? `<p class="metin">${esc(oz.metin)}</p>` : ''}</div>`;
+    <ul class="sayisal">${cumleler(oz.sayisal).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>${oz.metin ? `<p class="metin">${esc(oz.metin)}</p>` : ''}</div>`;
 }
 function bugunHtml() {
   const bg = bugun(), t = S.gun || bg, h = H();

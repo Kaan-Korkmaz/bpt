@@ -292,3 +292,7 @@ div.btn.yapildi { cursor: default; margin-top: 12px; }
 .test-tablo small.arti { color: var(--yesil); } .test-tablo small.eksi { color: var(--kirmizi); }
 
 .akis-geri { width: 100%; margin-top: 10px; background: transparent; }
+
+/* v1.15.1: koç özeti cümle cümle okunur */
+.koc ul.sayisal { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 5px; font-weight: 500; }
+.koc ul.sayisal li:first-child { font-weight: 700; }
