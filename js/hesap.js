@@ -27,21 +27,47 @@ export function hedefler(p, elle = {}) {
 }
 
 const r1 = (x) => Math.round(x);
+const o1 = (x) => Math.round((x || 0) * 10) / 10; // makrolar bir ondalık (muz P 1,3 → 1'e yuvarlanmasın)
 export function porsiyonUygula(yemekler, carpan) {
   return yemekler.map((y) => {
-    const r = { ...y, gram: r1((y.gram || 0) * carpan), kcal: r1(y.kcal * carpan), p: r1(y.p * carpan), k: r1(y.k * carpan), y: r1(y.y * carpan) };
+    const r = { ...y, gram: r1((y.gram || 0) * carpan), kcal: r1(y.kcal * carpan), p: o1(y.p * carpan), k: o1(y.k * carpan), y: o1(y.y * carpan) };
     if (y.alternatif) r.alternatif = { ...y.alternatif, kcal: r1(y.alternatif.kcal * carpan) };
     return r;
   });
 }
 
-// Her kalemin ne kadarı yendi/içildi (¼ ½ ¾ 1) — oranlar[i] yoksa tamamı
+// Her kalemin ne kadarı yendi/içildi — oranlar[i] yoksa tamamı; 0 = yemedim; 1'den büyük = daha fazla aldım
 export function kalemOranUygula(yemekler, oranlar = []) {
   return yemekler.map((y, i) => ((oranlar[i] ?? 1) === 1 ? y : porsiyonUygula([y], oranlar[i])[0]));
 }
 
 export function toplamla(yemekler) {
-  return yemekler.reduce((t, y) => ({ kcal: t.kcal + (y.kcal || 0), p: t.p + (y.p || 0), k: t.k + (y.k || 0), y: t.y + (y.y || 0) }), { kcal: 0, p: 0, k: 0, y: 0 });
+  return yemekler.reduce((t, y) => ({ kcal: t.kcal + (y.kcal || 0), p: o1(t.p + (y.p || 0)), k: o1(t.k + (y.k || 0)), y: o1(t.y + (y.y || 0)) }), { kcal: 0, p: 0, k: 0, y: 0 });
+}
+
+// ---------- Miktar (− / +) ----------
+// Kalemin tam hâli "adet olcu" kadardır (2 adet, 1 tabak, 3 dilim…); gösterilen miktar = adet × oran.
+// 3 ve üstü sayılan şeylerde birer birer, diğerlerinde 1'e kadar çeyrek, 1'den sonra yarım adım.
+export const MIKTAR_MAX = 20;
+export function miktarDegistir(m, yon, adet = 1) {
+  const e = 1e-6;
+  let y;
+  if (adet >= 3) y = yon > 0 ? Math.floor(m + e) + 1 : Math.ceil(m - e) - 1;
+  else if (yon > 0) y = m < 1 - e ? Math.floor(m * 4 + e) / 4 + 0.25 : Math.floor(m * 2 + e) / 2 + 0.5;
+  else y = m <= 1 + e ? Math.ceil(m * 4 - e) / 4 - 0.25 : Math.ceil(m * 2 - e) / 2 - 0.5;
+  return Math.min(MIKTAR_MAX, Math.max(0, y));
+}
+export function oranAdim(kalem, oran, yon) {
+  const adet = sayi(kalem?.adet) ? kalem.adet : 1;
+  return miktarDegistir(adet * (oran ?? 1), yon, adet) / adet;
+}
+const KESIR = { 25: '¼', 5: '½', 75: '¾' };
+export function miktarYazi(kalem, oran = 1) {
+  const adet = sayi(kalem?.adet) ? kalem.adet : 1;
+  const m = Math.round(adet * oran * 100) / 100;
+  const tam = Math.floor(m), k = KESIR[String(Math.round((m - tam) * 100)).replace(/0$/, '')];
+  const s = k ? `${tam || ''}${k}` : String(m).replace('.', ',');
+  return `${s} ${kalem?.olcu || 'porsiyon'}`;
 }
 
 export function gunToplam(ogunler) {
@@ -112,10 +138,10 @@ export function gunAnahtari(d = new Date()) {
 export function urunKalem(u) {
   const r = Math.round;
   if (u.porsiyonKcal != null) {
-    return { ad: u.ad, tip: u.tip || 'icecek', birim: u.birim || 'ml', gram: u.porsiyon || 0, kcal: r(u.porsiyonKcal), p: r(u.porsiyonP || 0), k: r(u.porsiyonK || 0), y: r(u.porsiyonY || 0), urun: true };
+    return { ad: u.ad, tip: u.tip || 'icecek', birim: u.birim || 'ml', gram: u.porsiyon || 0, kcal: r(u.porsiyonKcal), p: o1(u.porsiyonP), k: o1(u.porsiyonK), y: o1(u.porsiyonY), urun: true };
   }
   const f = (u.porsiyon || 0) / 100;
-  return { ad: u.ad, tip: u.tip || 'yemek', birim: u.birim || 'g', gram: u.porsiyon || 0, kcal: r(u.kcal * f), p: r(u.p * f), k: r(u.k * f), y: r(u.y * f), urun: true };
+  return { ad: u.ad, tip: u.tip || 'yemek', birim: u.birim || 'g', gram: u.porsiyon || 0, kcal: r(u.kcal * f), p: o1(u.p * f), k: o1(u.k * f), y: o1(u.y * f), urun: true };
 }
 
 // Öğün kaydından sonra tek cümlelik yön gösterici (gün toplamı top, hedefler h, o günün kcal hedefi)

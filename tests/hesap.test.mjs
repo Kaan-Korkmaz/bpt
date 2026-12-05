@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ekKalem, ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, kalemOranUygula, gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
+import { miktarDegistir, oranAdim, miktarYazi, toplamla, ekKalem, ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, kalemOranUygula, gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
 
 test('bmr erkek', () => assert.equal(bmr({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30 }), 1880));
 test('bmr kadin', () => assert.equal(bmr({ cinsiyet: 'kadin', kg: 70, cm: 165, yas: 30 }), 1420.25));
@@ -15,7 +15,7 @@ test('hedef tabanın altına inmez', () => {
 });
 test('porsiyon büyük', () => assert.deepEqual(
   porsiyonUygula([{ ad: 'Kek', gram: 100, kcal: 300, p: 5, k: 40, y: 14 }], 1.3),
-  [{ ad: 'Kek', gram: 130, kcal: 390, p: 7, k: 52, y: 18 }]));
+  [{ ad: 'Kek', gram: 130, kcal: 390, p: 6.5, k: 52, y: 18.2 }]));
 test('gün toplamı', () => assert.deepEqual(
   gunToplam([{ toplam: { kcal: 100, p: 1, k: 2, y: 3 } }, { toplam: { kcal: 50, p: 1, k: 1, y: 1 } }]),
   { kcal: 150, p: 2, k: 3, y: 4 }));
@@ -41,7 +41,7 @@ test('kalem oranı: yarım meyve suyu', () => {
 });
 test('üründen kalem: 2 g granül kahve', () => assert.deepEqual(
   urunKalem({ ad: 'Granül Kahve', tip: 'icecek', birim: 'g', kcal: 118, p: 7.8, k: 3.1, y: 0.2, porsiyon: 2 }),
-  { ad: 'Granül Kahve', tip: 'icecek', birim: 'g', gram: 2, kcal: 2, p: 0, k: 0, y: 0, urun: true }));
+  { ad: 'Granül Kahve', tip: 'icecek', birim: 'g', gram: 2, kcal: 2, p: 0.2, k: 0.1, y: 0, urun: true }));
 test('üründen kalem: kremalı 18 g', () => assert.equal(urunKalem({ ad: 'Kremalı', birim: 'g', kcal: 520, p: 3, k: 60, y: 30, porsiyon: 18 }).kcal, 94));
 test('üründen kalem: elle porsiyon kcal (çay)', () => assert.equal(urunKalem({ ad: 'Çay', porsiyonKcal: 2, tip: 'icecek' }).kcal, 2));
 
@@ -86,4 +86,27 @@ test('ek kalem: 1 kaşık ve yarım', () => {
   assert.equal(k.gram, 15); assert.equal(k.kcal, 24); assert.equal(k.ad, 'Bulgur salatası');
   assert.equal(ekKalem(y, 0.5).kcal, 120);
   assert.equal(ekKalem(y, 1).kcal, 240);
+});
+test('makro bir ondalık kalır (muz P 1,3)', () => {
+  const m = { ad: 'Muz', adet: 1, olcu: 'adet', gram: 118, kcal: 105, p: 1.3, k: 27, y: 0.4 };
+  assert.equal(kalemOranUygula([m], [2])[0].p, 2.6);
+  assert.equal(toplamla([m, m, m]).p, 3.9);
+});
+test('miktar: 1 tabaktan yarım daha', () => {
+  assert.equal(miktarDegistir(1, 1), 1.5); assert.equal(miktarDegistir(1.5, 1), 2);
+  assert.equal(miktarDegistir(1, -1), 0.75); assert.equal(miktarDegistir(0.25, -1), 0); assert.equal(miktarDegistir(0, -1), 0);
+  assert.equal(miktarDegistir(0, 1), 0.25); assert.equal(miktarDegistir(1.5, -1), 1); assert.equal(miktarDegistir(20, 1), 20);
+});
+test('miktar: 6 köfte birer birer', () => {
+  assert.equal(miktarDegistir(6, -1, 6), 5); assert.equal(miktarDegistir(6, 1, 6), 7); assert.equal(miktarDegistir(1, -1, 6), 0);
+  const k = { adet: 6, olcu: 'adet' };
+  const o = oranAdim(k, 1, -1);
+  assert.equal(miktarYazi(k, o), '5 adet');
+  assert.equal(miktarYazi(k, oranAdim(k, o, -1)), '4 adet');
+});
+test('miktar yazısı', () => {
+  assert.equal(miktarYazi({ adet: 1, olcu: 'tabak' }, 1.5), '1½ tabak');
+  assert.equal(miktarYazi({}, 0.25), '¼ porsiyon');
+  assert.equal(miktarYazi({ adet: 2, olcu: 'adet' }, 1), '2 adet');
+  assert.equal(miktarYazi({ adet: 2, olcu: 'adet' }, 0.75), '1½ adet');
 });
