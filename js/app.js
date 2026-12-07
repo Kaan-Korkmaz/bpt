@@ -2,11 +2,11 @@ import * as V from './veri.js';
 import { oranAdim, miktarYazi, ekKalem, ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, hedefler, porsiyonUygula, kalemOranUygula, toplamla, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, gunAnahtari, kayitGunu, trSayi, profilTamam, PORSIYON, KCAL_KG } from './hesap.js';
 import { yemekTani, kocMetni, etiketOku } from './gemini.js';
 import { gorselHazirla } from './gorsel.js';
-import { programGunu, seans, cezalar, seansYapildi, akisIlerle, akisGeri, testHaftasi, DINLENME_SN, SEANS_AD, FAZ_AD, TOPLAM_HAFTA } from './program.js';
+import { programGunu, seans, cezaGunu, gunYapildi, CEZA, akisIlerle, akisGeri, testHaftasi, DINLENME_SN, SEANS_AD, FAZ_AD, TOPLAM_HAFTA } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 import { animSvg } from './animasyon.js';
 
-const SURUM = '1.18.0';
+const SURUM = '1.19.0';
 
 // ---------- Durum ----------
 const S = {
@@ -593,7 +593,7 @@ function haftaGunleri() {
   const d = new Date(y, a - 1, g, 12); const pzt = (d.getDay() + 6) % 7;
   return Array.from({ length: 7 }, (_, i) => gunKaydir(t, i - pzt));
 }
-const gunTamam = (g) => seansYapildi(S.antrenmanlar[g], 'ogle') && seansYapildi(S.antrenmanlar[g], 'aksam');
+const gunTamam = (g) => gunYapildi(S.antrenmanlar[g]);
 function hareketHtml(h, i) {
   const m = h.birim === 'sn' ? `${h.miktar} sn` : `${h.miktar} tekrar${h.tek ? ' (her taraf)' : ''}`;
   return `<details class="hareket"><summary><span class="no">${i + 1}</span><div><div class="ad">${esc(h.ad)}</div><div class="soluk kucuk">${m}</div></div><span class="ok-ac">›</span></summary>
@@ -609,20 +609,19 @@ function antrenmanHtml() {
   const hafta = haftaGunleri(); const sayi = hafta.filter(gunTamam).length;
   const kisalt = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
   const ust = `<div class="ust"><div><h1>Antrenman</h1><div class="alt-baslik">${tarihYazi(t)}</div></div><button class="ikon-btn" id="ayarBtn">⚙️</button></div>`;
-  if (!bas) return `<div class="sayfa">${ust}<div class="kart bos"><span class="buyuk-emoji">🏋️</span>6 aylık program hazır: hafta içi öğlen 10 dk + akşam 10 dk.<br><br><button class="btn ana" id="basla">Programı bugün başlat</button></div></div>`;
+  if (!bas) return `<div class="sayfa">${ust}<div class="kart bos"><span class="buyuk-emoji">🏋️</span>6 aylık program hazır: hafta içi günde tek seans, 10-15 dk, dumbbell ve kol ağırlıklı.<br><br><button class="btn ana" id="basla">Programı bugün başlat</button></div></div>`;
   const pg = programGunu(t, bas);
   const haftaKart = `<div class="kart"><h2>Bu hafta ${sayi}/5 gün tamam</h2><div class="hafta">${hafta.map((g, i) => `<span class="${gunTamam(g) ? 'ok' : ''} ${g === t ? 'bugun' : ''}">${kisalt[i]}</span>`).join('')}</div></div>`;
   if (pg.bitti) return `<div class="sayfa">${ust}<div class="kart bos"><span class="buyuk-emoji">🏆</span>6 aylık program bitti! Claude'a “yeni program” de.</div>${haftaKart}</div>`;
   const durum = `<div class="kart faz"><b>Ay ${Math.min(6, Math.ceil(pg.hafta / 4.33))} · Hafta ${pg.hafta}/${TOPLAM_HAFTA}</b><span>${FAZ_AD[pg.faz]}</span><div class="cubuk"><i style="width:${(pg.hafta / TOPLAM_HAFTA) * 100}%"></i></div></div>`;
   const kayit = S.antrenmanlar[t];
-  const ceza = cezalar(S.antrenmanlar, t, bas);
-  const cezaKart = ceza.length ? `<div class="kart ceza ${kayit?.ceza ? 'tamam' : ''}"><h2>⚠️ Ceza · dün kaçırdın</h2>
-      <p class="kucuk" style="margin-top:0">Bugün bunları da yapmalısın:</p>
-      ${ceza.map((c) => { const pc = programGunu(c.tarih, bas); const sc = seans(pc.faz, pc.hafta, c.tip, c.seans); return `<p><b>${SEANS_AD[c.seans]}</b> (${sc.tur} tur): ${sc.hareketler.map((h) => `${esc(h.ad)} ${h.miktar}${h.birim === 'sn' ? ' sn' : ''}`).join(' · ')}</p>`; }).join('')}
-      <p><b>+ 20 çömelme</b></p>
+  const cezaVar = cezaGunu(S.antrenmanlar, t, bas);
+  const cezaKart = cezaVar ? `<div class="kart ceza ${kayit?.ceza ? 'tamam' : ''}"><h2>⚠️ Ceza · ${tarihYazi(cezaVar)} kaçtı</h2>
+      <p style="margin-top:0"><b>${CEZA.hareketler.map((h) => esc(h.ad.replace('Ceza: ', ''))).join(' + ')}</b></p>
+      <p class="kucuk soluk">Tek tur, 3 dakika sürmez. Bugünün antrenmanına ek.</p>
       ${kayit?.ceza ? '<div class="btn yapildi">✓ Ceza ödendi</div>' : '<button class="btn tehlike-dolu baslat" data-akis="ceza">▶ Cezayı başlat</button>'}</div>` : '';
   if (!pg.tip) return `<div class="sayfa">${ust}${durum}${haftaKart}<div class="kart bos"><span class="buyuk-emoji">😌</span>Hafta sonu dinlenme. Pazartesi devam.</div>${cezaKart}</div>`;
-  const o = seans(pg.faz, pg.hafta, pg.tip, 'ogle'), a = seans(pg.faz, pg.hafta, pg.tip, 'aksam');
+  const o = seans(pg.faz, pg.hafta, pg.tip);
   return `<div class="sayfa">${ust}${durum}
     <p class="soluk kucuk" style="margin:0 0 10px">${esc(o.not)} Harekete dokun: nasıl yapılır + video.</p>
     <button class="btn ince" id="planBtn" style="margin-bottom:12px">📅 6 aylık planın tamamını gör</button>
@@ -630,8 +629,7 @@ function antrenmanHtml() {
       <p class="kucuk" style="margin-top:0">Bu hafta bir kere, dinlenmişken: her hareketi formu bozulana kadar yap, sayıyı yaz. ${pg.hafta === 1 ? 'Bu ilk ölçüm; her ay bununla karşılaştıracağız.' : 'İlk testine göre ne kadar arttığını Gelişim sayfasında göreceksin.'}</p>
       ${TEST_ALAN.map(([k, ad, b]) => `<div class="alan"><label>${esc(ad)} (${b})</label><input name="${k}" inputmode="numeric"></div>`).join('')}
       <button class="btn ana" type="submit">Testi kaydet</button></form>` : ''}
-    ${seansKart(SEANS_AD.ogle, o, seansYapildi(kayit, 'ogle'), 'ogle')}
-    ${seansKart(SEANS_AD.aksam, a, seansYapildi(kayit, 'aksam'), 'aksam')}
+    ${seansKart(SEANS_AD, o, gunYapildi(kayit), 'ogle')}
     ${haftaKart}${cezaKart}</div>`;
 }
 function antrenmanBagla() {
@@ -653,9 +651,9 @@ function antrenmanBagla() {
 
 // ---------- 6 aylık plan ----------
 const FAZ_ACIKLAMA = {
-  1: 'Ay 1 · Alışma (hafta 1-4): 2 tur. Hareketleri doğru öğrenirsin; tekrarlar her hafta 1 artar.',
-  2: 'Ay 2-3 · Güçlenme (hafta 5-12): 3 tur, ağırlığı 3 saniyede indirerek. Tekrarlar iki haftada bir artar.',
-  3: 'Ay 4-6 · Yoğunlaşma (hafta 13-26): tek kol / tek bacak versiyonlar; 7 kg artık daha ağır gelir. Tekrarlar iki haftada bir artar.',
+  1: 'Ay 1 · Alışma (hafta 1-4): günde tek seans, 2 tur (~10 dk). Hareketleri doğru öğrenirsin; tekrarlar her hafta 1 artar.',
+  2: 'Ay 2-3 · Güçlenme (hafta 5-12): 3 tur (~15 dk), ağırlığı 3 saniyede indirerek. Tekrarlar iki haftada bir artar.',
+  3: 'Ay 4-6 · Yoğunlaşma (hafta 13-26): zor versiyonlar (tek kol, tepede 2 sn sıkma, tek bacak); 7 kg artık daha ağır gelir. Tekrarlar iki haftada bir artar.',
 };
 function planHtml() {
   const bas = S.fit?.programBasla, simdi = bas ? programGunu(bugun(), bas) : null;
@@ -665,15 +663,15 @@ function planHtml() {
   for (let w = 1; w <= TOPLAM_HAFTA; w++) {
     const f = w >= 13 ? 3 : w >= 5 ? 2 : 1;
     if (w === 1 || w === 5 || w === 13) html += `<h2 class="plan-faz">${FAZ_AD[f]}</h2><p class="kucuk soluk">${FAZ_ACIKLAMA[f]}</p>`;
-    const A = { o: seans(f, w, 'A', 'ogle'), a: seans(f, w, 'A', 'aksam') }, Bb = { o: seans(f, w, 'B', 'ogle'), a: seans(f, w, 'B', 'aksam') };
+    const A = seans(f, w, 'A'), Bb = seans(f, w, 'B');
     const bu = simdi?.hafta === w;
-    html += `<details class="plan-hafta ${bu ? 'bu' : ''}" ${bu ? 'open' : ''}><summary><b>Hafta ${w}</b><span>${pzt(w)}${bu ? ' · bu hafta' : ''}</span><span>${A.o.tur} tur</span></summary>
-      <div class="plan-gun"><h3>A günü · Pzt, Çar, Cum</h3><p>Öğlen</p><ul>${satir(A.o)}</ul><p>Akşam</p><ul>${satir(A.a)}</ul></div>
-      <div class="plan-gun"><h3>B günü · Sal, Per</h3><p>Öğlen</p><ul>${satir(Bb.o)}</ul><p>Akşam</p><ul>${satir(Bb.a)}</ul></div></details>`;
+    html += `<details class="plan-hafta ${bu ? 'bu' : ''}" ${bu ? 'open' : ''}><summary><b>Hafta ${w}</b><span>${pzt(w)}${bu ? ' · bu hafta' : ''}</span><span>${A.tur} tur</span></summary>
+      <div class="plan-gun"><h3>A günü · Pzt, Çar, Cum</h3><ul>${satir(A)}</ul></div>
+      <div class="plan-gun"><h3>B günü · Sal, Per</h3><ul>${satir(Bb)}</ul></div></details>`;
   }
   return `<div class="sayfa">
     <div class="ust"><button class="ikon-btn geri" id="geri">‹</button><h1>6 aylık plan</h1><span style="width:40px"></span></div>
-    <div class="kart kucuk"><b>Neden hep aynı hareketler?</b><p style="margin:6px 0 0">Kas, aynı hareketi her hafta biraz daha fazla yaptığında büyür (kademeli yüklenme). Hareketi sık değiştirirsen ne kadar ilerlediğini ölçemezsin, vücudun da yeni hareketi öğrenmekle uğraşır. Bu yüzden hareketler sabit; değişen tekrar, tur, tempo ve 4. aydan itibaren tek kol / tek bacak versiyonları. Hafta sonu dinlenme.</p></div>
+    <div class="kart kucuk"><b>Neden hep aynı hareketler?</b><p style="margin:6px 0 0">Kas, aynı hareketi her hafta biraz daha fazla yaptığında büyür (kademeli yüklenme). Hareketi sık değiştirirsen ne kadar ilerlediğini ölçemezsin, vücudun da yeni hareketi öğrenmekle uğraşır. Bu yüzden hareketler sabit; değişen tekrar, tur, tempo ve 4. aydan itibaren zor versiyonları. Günde tek seans: 4 kol / üst vücut hareketi + sonda 1 bacak hareketi. Kaçırdığın günün cezası kısa: 30 kol bükme + 10 şınav. Hafta sonu dinlenme.</p></div>
     ${html}</div>`;
 }
 function planBagla() {
@@ -696,19 +694,12 @@ function bip(uzun = false) {
 async function ekranAcikTut(ac) {
   try { if (ac && !kilit) kilit = await navigator.wakeLock?.request('screen'); if (!ac && kilit) { await kilit.release(); kilit = null; } } catch {}
 }
-function cezaPlani(t, bas) {
-  const liste = cezalar(S.antrenmanlar, t, bas);
-  if (!liste.length) return null;
-  const planlar = liste.map((c) => { const pc = programGunu(c.tarih, bas); return seans(pc.faz, pc.hafta, c.tip, c.seans); });
-  const tur = Math.max(...planlar.map((p) => p.tur));
-  const ek = { ad: 'Ceza çömelmesi', miktar: Math.ceil(20 / tur), artis: 0, birim: 'tekrar', nasil: 'Ağırlıksız ya da dumbbell göğüste; sandalyeye oturur gibi in, topuklardan it. Toplam 20 çömelme turlara bölündü.', video: 'https://www.youtube.com/results?search_query=' + encodeURIComponent('squat nasıl yapılır doğru form') };
-  return { tur, hareketler: [...planlar.flatMap((p) => p.hareketler), ek], not: '' };
-}
+const cezaPlani = (t, bas) => (cezaGunu(S.antrenmanlar, t, bas) ? CEZA : null);
 function akisBaslat(ad) {
   const t = bugun(), bas = S.fit?.programBasla, pg = programGunu(t, bas);
-  const plan = ad === 'ceza' ? cezaPlani(t, bas) : pg?.tip ? seans(pg.faz, pg.hafta, pg.tip, ad) : null;
+  const plan = ad === 'ceza' ? cezaPlani(t, bas) : pg?.tip ? seans(pg.faz, pg.hafta, pg.tip) : null;
   if (!plan) return;
-  S.akis = { ad, baslik: ad === 'ceza' ? '⚠️ Ceza' : SEANS_AD[ad], plan, tur: 1, i: 0, asama: 'hareket', bitis: null };
+  S.akis = { ad, baslik: ad === 'ceza' ? '⚠️ Ceza' : 'Günlük antrenman', plan, tur: 1, i: 0, asama: 'hareket', bitis: null };
   bip(); ekranAcikTut(true); ciz(true); scrollTo(0, 0);
 }
 function sayacKur(sn, bitince) {
@@ -729,12 +720,9 @@ async function akisIleri() {
   Object.assign(a, akisIlerle(a, a.plan.tur, a.plan.hareketler.length), { bitis: null });
   if (a.asama === 'bitti') {
     const t = bugun(), k = S.antrenmanlar[t];
-    if (a.ad === 'ceza') await V.antrenmanYaz(t, { ogle: seansYapildi(k, 'ogle'), aksam: seansYapildi(k, 'aksam'), ceza: true });
-    else {
-      const alan = { ogle: seansYapildi(k, 'ogle'), aksam: seansYapildi(k, 'aksam'), [a.ad]: true };
-      await V.antrenmanYaz(t, alan);
-      a.hepsi = alan.ogle && alan.aksam;
-    }
+    // Tek seans 'ogle' alanına yazılır (eski iki seanslı kayıtlarla uyum: gunYapildi)
+    if (a.ad === 'ceza') await V.antrenmanYaz(t, { ogle: gunYapildi(k), ceza: true });
+    else await V.antrenmanYaz(t, { ogle: true });
     bip(true); ekranAcikTut(false);
   }
   ciz(true); scrollTo(0, 0);
@@ -745,8 +733,8 @@ function akisHtml() {
     <div class="akis-noktalar">${Array.from({ length: p.tur }, (_, t) => Array.from({ length: n }, (_, i) => { const once = t + 1 < a.tur || (t + 1 === a.tur && (i < a.i || a.asama === 'bitti')); const simdi = t + 1 === a.tur && i === a.i && a.asama === 'hareket'; return `<i class="${once ? 'ok' : ''} ${simdi ? 'simdi' : ''}"></i>`; }).join('')).join('<span></span>')}</div>`;
   if (a.asama === 'bitti') {
     return `<div class="sayfa akis">${ilerleme}<div class="akis-bitti"><span class="buyuk-emoji">🎉</span>
-      <h1>${a.ad === 'ceza' ? 'Ceza ödendi!' : a.hepsi ? 'Bugünlük antrenman bitti!' : a.ad === 'ogle' ? 'Öğlen seansı bitti!' : 'Akşam seansı bitti!'}</h1>
-      <p>${a.ad === 'ceza' ? 'Borç kapandı. Bugünün seanslarını da unutma.' : a.hepsi ? 'İki seans da tamam. Helal olsun 💪' : a.ad === 'ogle' ? 'Akşam 10 dakika daha var. Şimdi whey zamanı 🥤' : 'Öğlen seansını da unutma.'}</p>
+      <h1>${a.ad === 'ceza' ? 'Ceza ödendi!' : 'Bugünlük antrenman bitti!'}</h1>
+      <p>${a.ad === 'ceza' ? 'Borç kapandı. Bugünün antrenmanını da unutma.' : 'Bugün başka seans yok. Helal olsun 💪 Şimdi whey zamanı 🥤'}</p>
       <button class="btn ana" id="akisTamam">Tamam</button></div></div>`;
   }
   const geriBtn = a.tur > 1 || a.i > 0 ? '<button class="btn ince akis-geri" id="akisGeri">‹ Önceki harekete dön</button>' : '';
