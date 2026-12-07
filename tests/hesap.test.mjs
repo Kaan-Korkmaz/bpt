@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { miktarDegistir, oranAdim, miktarYazi, toplamla, ekKalem, ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, kalemOranUygula, gunAnahtari, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
+import { miktarDegistir, oranAdim, miktarYazi, toplamla, ekKalem, ogunSonrasiIpucu, ciftKayit, haftaOzeti, urunKalem, kalemOranUygula, gunAnahtari, kayitGunu, bmr, hedefler, porsiyonUygula, gunToplam, gunlukHedefler, kocHesap, kgKarsiligi, tarihAnahtar, trSayi, profilTamam } from '../js/hesap.js';
 
 test('bmr erkek', () => assert.equal(bmr({ cinsiyet: 'erkek', kg: 90, cm: 180, yas: 30 }), 1880));
 test('bmr kadin', () => assert.equal(bmr({ cinsiyet: 'kadin', kg: 70, cm: 165, yas: 30 }), 1420.25));
@@ -110,3 +110,9 @@ test('miktar yazısı', () => {
   assert.equal(miktarYazi({ adet: 2, olcu: 'adet' }, 1), '2 adet');
   assert.equal(miktarYazi({ adet: 2, olcu: 'adet' }, 0.75), '1½ adet');
 });
+
+test('kayıt günü: gün seçili değilse bugün', () => assert.equal(kayitGunu(null, '2026-12-07', '2026-11-16'), '2026-12-07'));
+test('kayıt günü: dün seçiliyse düne yazılır', () => assert.equal(kayitGunu('2026-12-06', '2026-12-07', '2026-11-16'), '2026-12-06'));
+test('kayıt günü: yarın seçiliyse bugüne yazılır', () => assert.equal(kayitGunu('2026-12-08', '2026-12-07', '2026-11-16'), '2026-12-07'));
+test('kayıt günü: 21 günden eskiye yazılmaz', () => assert.equal(kayitGunu('2026-11-15', '2026-12-07', '2026-11-16'), '2026-12-07'));
+test('kayıt günü: sınır günü dahil', () => assert.equal(kayitGunu('2026-11-16', '2026-12-07', '2026-11-16'), '2026-11-16'));

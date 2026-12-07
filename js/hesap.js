@@ -133,6 +133,11 @@ export function gunAnahtari(d = new Date()) {
   return tarihAnahtar(new Date(d.getTime() - GUN_BASI_SAAT * 3600e3));
 }
 
+// Kaydın yazılacağı gün: geçmiş bir güne bakılıyorsa (en eski güne kadar) o gün, yoksa bugün. Yarına kayıt yazılmaz.
+export function kayitGunu(secili, bugun, enEski) {
+  return secili && secili < bugun && secili >= enEski ? secili : bugun;
+}
+
 // Kayıtlı üründen (paket etiketi ya da elle) tek porsiyonluk kalem
 // u: { ad, tip, birim:'g'|'ml', kcal,p,k,y (100 birim başına), porsiyon (bir seferde ne kadar) } ya da { ad, porsiyonKcal, porsiyonP… }
 export function urunKalem(u) {
