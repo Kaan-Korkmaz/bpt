@@ -6,7 +6,8 @@ import { programGunu, seans, cezaGunu, gunYapildi, CEZA, akisIlerle, akisGeri, t
 import { kiloGrafigi } from './grafik.js';
 import { animSvg } from './animasyon.js';
 
-const SURUM = '1.19.0';
+const SURUM = '1.20.0';
+const DISLI = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.3"/><circle cx="9" cy="17" r="2.3"/></svg>';
 
 // ---------- Durum ----------
 const S = {
@@ -254,7 +255,7 @@ function ogunSatir(o) {
 const cumleler = (m) => String(m || '').split(' ').reduce((l, k) => { if (!l.length || /[.!?]$/.test(l.at(-1))) l.push(k); else l[l.length - 1] += ' ' + k; return l; }, []).filter((c) => c.trim());
 function kocKart(oz, baslik, kapatId) {
   if (!oz) return '';
-  return `<div class="kart koc"><div class="baslik"><b>🏋️ ${esc(baslik)}</b>${kapatId ? `<button class="soluk" data-kapat="${kapatId}">✕</button>` : ''}</div>
+  return `<div class="kart koc"><div class="baslik"><b>🏋️ ${esc(baslik)}</b>${kapatId ? `<button class="soluk" aria-label="Kapat" data-kapat="${kapatId}">✕</button>` : ''}</div>
     <ul class="sayisal">${cumleler(oz.sayisal).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>${oz.metin ? `<p class="metin">${esc(oz.metin)}</p>` : ''}</div>`;
 }
 function bugunHtml() {
@@ -275,9 +276,9 @@ function bugunHtml() {
   const tartiZamani = bugunMu && (!sonKilo || sonKilo.tarih <= gunKaydir(t, -7));
   const baslik = bugunMu ? 'Bugün' : t === dun ? 'Dün' : t === gunKaydir(bg, 1) ? 'Yarın' : tarihYazi(t).split(' ').slice(0, 2).join(' ');
   const geriOk = t > gunKaydir(bg, -GERI_GUN);
-  const gun = `<div class="gun-sec"><button class="ikon-btn" id="gGeri" ${geriOk ? '' : 'disabled'} aria-label="Önceki gün">‹</button>
-    <div class="gun-orta"><h1>${baslik}</h1><div class="alt-baslik">${tarihYazi(t)}</div></div>
-    <button class="ikon-btn" id="gIleri" ${yarinMi ? 'disabled' : ''} aria-label="Sonraki gün">›</button></div>`;
+  const gun = `<div class="ust gun-sec"><div class="gun-orta"><h1>${baslik}</h1><div class="alt-baslik">${tarihYazi(t)}</div></div>
+    <div class="gun-ok"><button class="ikon-btn" id="gGeri" ${geriOk ? '' : 'disabled'} aria-label="Önceki gün">‹</button><button class="ikon-btn" id="gIleri" ${yarinMi ? 'disabled' : ''} aria-label="Sonraki gün">›</button></div>
+    <button class="ikon-btn" id="ayarBtn" aria-label="Ayarlar">${DISLI}</button></div>`;
   // Kalori dengesi: önceki günlerden kalan borç (fazla), bugün düşülen, yarına geçen
   const dusulen = h.kcal - hedef;
   const tabanaTakildi = devir > dusulen;
@@ -305,13 +306,12 @@ function bugunHtml() {
   </details>`;
   if (yarinMi) return `<div class="sayfa">${gun}${denge}<div class="kart bos"><span class="buyuk-emoji">🌅</span>Yarın sabah 06:00'da başlar.</div></div>`;
   return `<div class="sayfa ${yazilir ? 'cubuklu' : ''}">
-    <div class="ust" style="margin-bottom:6px"><span></span><button class="ikon-btn" id="ayarBtn" aria-label="Ayarlar">⚙️</button></div>
     ${gun}
     ${dunGoster ? kocKart(dunOz, 'Dünün koçu', dun) : ''}
     ${gunOz ? kocKart(gunOz, 'Koçun yorumu') : ''}
     <div class="kart"><div class="ozet">${halka(kalan, hedef, top.kcal)}<div>
       ${makro('m-p', 'Protein', top.p, h.protein)}${makro('m-k', 'Karbonhidrat', top.k, h.karb)}${makro('m-y', 'Yağ', top.y, h.yag)}
-      <div class="kucuk soluk" style="margin-top:8px">Hedef ~${trSayi(hedef)} · alınan ~${trSayi(top.kcal)}</div></div></div>
+      <div class="kucuk soluk" style="margin-top:8px"><span class="bir">Hedef ~${trSayi(hedef)}</span> · <span class="bir">alınan ~${trSayi(top.kcal)}</span></div></div></div>
     </div>
     ${denge}
     ${yazilir && urunler().length ? `<div class="hizli">${urunler().slice(0, 8).map((u, i) => `<button class="hz" data-urun="${i}" aria-label="${esc(u.ad)} ekle">${kutuIcerik(u)}<span class="hz-ad">${esc(u.ad)}</span><span class="hz-kcal">~${trSayi(urunKalem(u).kcal)}</span></button>`).join('')}</div>` : ''}
@@ -608,7 +608,7 @@ function antrenmanHtml() {
   const t = bugun(), bas = S.fit?.programBasla;
   const hafta = haftaGunleri(); const sayi = hafta.filter(gunTamam).length;
   const kisalt = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
-  const ust = `<div class="ust"><div><h1>Antrenman</h1><div class="alt-baslik">${tarihYazi(t)}</div></div><button class="ikon-btn" id="ayarBtn">⚙️</button></div>`;
+  const ust = `<div class="ust"><div><h1>Antrenman</h1><div class="alt-baslik">${tarihYazi(t)}</div></div><button class="ikon-btn" id="ayarBtn" aria-label="Ayarlar">${DISLI}</button></div>`;
   if (!bas) return `<div class="sayfa">${ust}<div class="kart bos"><span class="buyuk-emoji">🏋️</span>6 aylık program hazır: hafta içi günde tek seans, 10-15 dk, dumbbell ve kol ağırlıklı.<br><br><button class="btn ana" id="basla">Programı bugün başlat</button></div></div>`;
   const pg = programGunu(t, bas);
   const haftaKart = `<div class="kart"><h2>Bu hafta ${sayi}/5 gün tamam</h2><div class="hafta">${hafta.map((g, i) => `<span class="${gunTamam(g) ? 'ok' : ''} ${g === t ? 'bugun' : ''}">${kisalt[i]}</span>`).join('')}</div></div>`;
@@ -790,7 +790,7 @@ function gelisimHtml() {
     }
   }
   return `<div class="sayfa">
-    <div class="ust"><div><h1>Gelişim</h1><div class="alt-baslik">Hedef ${trSayi(p.hedefKg, 1)} kg</div></div><button class="ikon-btn" id="ayarBtn">⚙️</button></div>
+    <div class="ust"><div><h1>Gelişim</h1><div class="alt-baslik">Hedef ${trSayi(p.hedefKg, 1)} kg</div></div><button class="ikon-btn" id="ayarBtn" aria-label="Ayarlar">${DISLI}</button></div>
     <div class="kart"><h2>Kilo</h2>${kilolar.length ? kiloGrafigi(kilolar, p.hedefKg) : '<div class="bos">Henüz tartı yok.</div>'}
       ${ilk && son ? `<p class="kucuk soluk" style="margin:8px 0 0">Başlangıç ${trSayi(ilk.kg, 1)} kg → şimdi ${trSayi(son.kg, 1)} kg (${son.kg - ilk.kg <= 0 ? '−' : '+'}${trSayi(Math.abs(son.kg - ilk.kg), 1)} kg)</p>` : ''}
       ${belFark(kilolar)}
