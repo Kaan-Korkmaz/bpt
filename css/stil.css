@@ -345,3 +345,29 @@ details.denge[open] > summary { margin-bottom: -2px; }
 .mik { gap: 4px; }
 .mik .mik-yazi { min-width: 62px; }
 .mik .mik-x, .mik .mik-ek { padding: 0 7px; white-space: nowrap; }
+
+/* v1.21.0: anlaşılır ekranlar + yeni hareket çizimleri */
+details.hareket { display: block; padding: 0; }
+details.hareket summary { min-height: 60px; }
+.anim line, .anim .es { stroke-linecap: round; stroke-linejoin: round; }
+.anim .zemin { fill: #262c36; stroke: none; }
+.anim .es { stroke: #596273; stroke-width: 3.4; }
+.anim .govde { stroke: #3f8cff; stroke-width: 12.5; } .anim .omuz { stroke: #3f8cff; stroke-width: 7.5; }
+.anim .uyluk { stroke: #39424f; stroke-width: 8; } .anim .baldir { stroke: #e9b48f; stroke-width: 5.4; } .anim .ayak { stroke: #f2f4f7; fill: #f2f4f7; stroke-width: 4.2; }
+.anim .ustkol { stroke: #6aa8ff; stroke-width: 6; } .anim .onkol { stroke: #e9b48f; stroke-width: 4.6; } .anim .el { fill: #e9b48f; }
+.anim .ten { stroke: #d59f7a; stroke-width: 4.6; } .anim .bas { fill: #e9b48f; } .anim .sac { fill: #5a3d2b; }
+.anim .uyluk.uzak { stroke: #2b323c; } .anim .baldir.uzak { stroke: #b98863; } .anim .ayak.uzak { stroke: #aab2bf; fill: #aab2bf; } .anim .ustkol.uzak { stroke: #2b66c2; } .anim .onkol.uzak { stroke: #b98863; } .anim .el.uzak { fill: #b98863; }
+.anim .ayak:is(circle) { stroke: none; }
+/* Alt sayfa başlıkları solda, geri düğmesinin yanında */
+.ust:has(> .geri) { justify-content: flex-start; gap: 12px; } .ust:has(> .geri) h1 { font-size: 24px; }
+.satir-btn .ay { display: flex; align-items: center; gap: 12px; } .satir-btn .ay svg { color: var(--vurgu); flex: none; } .satir-btn { gap: 10px; min-height: 54px; }
+.kart > .satir-btn:first-child { padding-top: 4px; } .kart > .satir-btn:last-child { padding-bottom: 4px; }
+.not > button.soluk, .koc .baslik button { display: grid; place-items: center; }
+/* Koç: önemli cümle büyük, kalanı sakin */
+.koc ul.sayisal { font-weight: 400; color: #d6dbe3; gap: 6px; } .koc ul.sayisal li:first-child { font-size: 17px; color: var(--yazi); }
+.koc .metin { margin-top: 10px; padding-top: 10px; border-top: 1px solid #2c3a14; }
+/* Hızlı ürün: emoji üstte, ad altta; üst üste binmez */
+.hz:has(.hz-emoji) { aspect-ratio: auto; height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 4px 7px; gap: 4px; }
+.hz:has(.hz-emoji) .hz-emoji { font-size: 32px; } .hz:has(.hz-emoji) .hz-emoji2 { top: 6px; left: 7px; font-size: 15px; }
+.hz:has(.hz-emoji) .hz-ad { position: static; background: none; padding: 0; min-height: 26px; display: grid; place-items: center; overflow: visible; -webkit-line-clamp: none; }
+.anim circle.ayak { stroke: none; }

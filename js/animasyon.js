@@ -104,23 +104,32 @@ const SAHNE = {
   kanepe: '<path class="es" d="M92 64h24v29M92 64v29"/>',
 };
 
-const BAG = [['n', 'p'], ['sL', 'eL'], ['eL', 'hL'], ['sR', 'eR'], ['eR', 'hR'], ['pL', 'kL'], ['kL', 'fL'], ['pR', 'kR'], ['kR', 'fR'], ['sL', 'sR']];
 const nokta = (poz, k) => poz[k] || (k[0] === 's' ? poz.n : k[0] === 'p' ? poz.p : null);
-const anim = (ad, a, b, dur) => (a === b ? '' : `<animate attributeName="${ad}" values="${a};${b};${a}" dur="${dur}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>`);
+const YUMUSAK = 'repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"';
+const anim = (ad, a, b, dur) => (a === b ? '' : `<animate attributeName="${ad}" values="${a};${b};${a}" dur="${dur}s" ${YUMUSAK}/>`);
 
+// Vücut: uzaktaki kol/bacak koyu ve arkada, gövde ortada, yakındaki önde. Eklemler ANIM'den gelir.
 export function animSvg(ad, sinif = '', statik = 0) {
   const A = ANIM[ad];
   if (!A) return '';
   const dur = ad === 'plank' ? 3 : 2.6;
   const p1 = statik ? A['p' + statik] : A.p1, p2 = statik ? p1 : A.p2;
-  let govde = '';
-  for (const [x, y] of BAG) {
-    const a1 = nokta(p1, x), b1 = nokta(p1, y), a2 = nokta(p2, x), b2 = nokta(p2, y);
-    if (!a1 || !b1) continue;
-    if (x === 'sL' && y === 'sR' && a1 === b1) continue;
-    govde += `<line x1="${a1[0]}" y1="${a1[1]}" x2="${b1[0]}" y2="${b1[1]}">${anim('x1', a1[0], a2[0], dur)}${anim('y1', a1[1], a2[1], dur)}${anim('x2', b1[0], b2[0], dur)}${anim('y2', b1[1], b2[1], dur)}</line>`;
-  }
-  const bas = `<circle class="bas" cx="${p1.h[0]}" cy="${p1.h[1]}" r="6">${anim('cx', p1.h[0], p2.h[0], dur)}${anim('cy', p1.h[1], p2.h[1], dur)}</circle>`;
-  const db = (p1.d || []).map((d, i) => `<rect class="db" x="${d[0] - 5}" y="${d[1] - 2}" width="10" height="4" rx="1.5">${anim('x', d[0] - 5, p2.d[i][0] - 5, dur)}${anim('y', d[1] - 2, p2.d[i][1] - 2, dur)}</rect>`).join('');
-  return `<svg class="anim ${sinif}" viewBox="0 0 120 100" aria-hidden="true"><line class="zemin" x1="0" y1="93" x2="120" y2="93"/>${SAHNE[A.sahne] || ''}<g class="govde">${govde}</g>${bas}${db}</svg>`;
+  const onden = !!p1.sL, yatay = Math.abs(p1.n[1] - p1.p[1]) < 14;
+  // Yandan bakışta iki taraf aynı noktadaysa uzaktaki biraz kaydırılır, derinlik olur
+  const al = (poz, k) => { const n = nokta(poz, k); if (!n) return null; const l = nokta(poz, k[0] + 'L'); return !onden && k[1] === 'R' && l && l[0] === n[0] && l[1] === n[1] && k[0] !== 'h' && k[0] !== 'f' ? [n[0] + 2, n[1]] : n; };
+  const cizgi = (s, x, y, kay = [0, 0]) => {
+    const a1 = al(p1, x), b1 = al(p1, y), a2 = al(p2, x), b2 = al(p2, y);
+    if (!a1 || !b1) return '';
+    const [kx, ky] = kay;
+    return `<line class="${s}" x1="${a1[0]}" y1="${a1[1]}" x2="${b1[0] + kx}" y2="${b1[1] + ky}">${anim('x1', a1[0], a2[0], dur)}${anim('y1', a1[1], a2[1], dur)}${anim('x2', b1[0] + kx, b2[0] + kx, dur)}${anim('y2', b1[1] + ky, b2[1] + ky, dur)}</line>`;
+  };
+  const daire = (s, k, r, kx = 0, ky = 0) => { const a = al(p1, k), b = al(p2, k); return a ? `<circle class="${s}" cx="${a[0] + kx}" cy="${a[1] + ky}" r="${r}">${anim('cx', a[0] + kx, b[0] + kx, dur)}${anim('cy', a[1] + ky, b[1] + ky, dur)}</circle>` : ''; };
+  const ayak = (t, s) => { const u = onden ? (t === 'L' ? -3 : 3) : 5, a = p1['f' + t], b = p2['f' + t]; if (!a) return ''; if (yatay || a[1] < 85) return daire('ayak' + s, 'f' + t, 2.8);
+    return `<line class="ayak${s}" x1="${a[0]}" y1="${a[1] - 1}" x2="${a[0] + u}" y2="${a[1] - 0.6}">${anim('x1', a[0], b[0], dur)}${anim('y1', a[1] - 1, b[1] - 1, dur)}${anim('x2', a[0] + u, b[0] + u, dur)}${anim('y2', a[1] - 0.6, b[1] - 0.6, dur)}</line>`; };
+  const bacak = (t, s) => cizgi('baldir' + s, 'k' + t, 'f' + t, [0, yatay ? 0 : -2]) + cizgi('uyluk' + s, 'p' + t, 'k' + t) + ayak(t, s);
+  const kol = (t, s) => cizgi('onkol' + s, 'e' + t, 'h' + t) + cizgi('ustkol' + s, 's' + t, 'e' + t) + daire('el' + s, 'h' + t, 2.5);
+  const govde = cizgi('ten boyun', 'h', 'n') + cizgi('govde', 'n', 'p') + (onden ? cizgi('omuz', 'sL', 'sR') : '');
+  const bas = daire('sac', 'h', 6.6, yatay || onden ? 0 : -1.1, -1.5) + daire('bas', 'h', 5.9, 0, 0.3);
+  const db = (p1.d || []).map((d, i) => { const e = p2.d[i]; return `<g class="db" transform="translate(${d[0]} ${d[1]})">${d[0] === e[0] && d[1] === e[1] ? '' : `<animateTransform attributeName="transform" type="translate" values="${d[0]} ${d[1]};${e[0]} ${e[1]};${d[0]} ${d[1]}" dur="${dur}s" ${YUMUSAK}/>`}<rect x="-6" y="-1.200" width="12" height="2.400" rx="1"/><rect x="-7" y="-4" width="3.400" height="8" rx="1.300"/><rect x="3.600" y="-4" width="3.400" height="8" rx="1.300"/></g>`; }).join('');
+  return `<svg class="anim ${sinif}" viewBox="0 0 120 100" aria-hidden="true"><rect class="zemin" x="0" y="93" width="120" height="7"/>${SAHNE[A.sahne] || ''}${onden ? '' : kol('R', ' uzak')}${bacak('R', onden ? '' : ' uzak')}${bacak('L', '')}${govde}${bas}${onden ? kol('R', '') : ''}${kol('L', '')}${db}</svg>`;
 }

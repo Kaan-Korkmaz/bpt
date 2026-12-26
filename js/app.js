@@ -6,7 +6,10 @@ import { programGunu, seans, cezaGunu, gunYapildi, CEZA, akisIlerle, akisGeri, t
 import { kiloGrafigi } from './grafik.js';
 import { animSvg } from './animasyon.js';
 
-const SURUM = '1.20.0';
+const SURUM = '1.21.0';
+const CIZ = (p) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const KALEM = CIZ('<path d="M4 20l1-4.500L16.500 4a2 2 0 0 1 3 0l.500.500a2 2 0 0 1 0 3L8.500 19z"/>'), CARPI = CIZ('<path d="M6 6l12 12M18 6L6 18"/>');
+const AY = { yenile: CIZ('<path d="M20 11a8 8 0 0 0-14.500-3.500L3 10M4 13a8 8 0 0 0 14.500 3.500L21 14M3 4.500V10h5.500M21 19.500V14h-5.500"/>'), bardak: CIZ('<path d="M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M8.500 2.500v2.500M12.500 2.500v2.500"/>'), not: CIZ('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/>'), kisi: CIZ('<circle cx="12" cy="8" r="4"/><path d="M4 21c.700-4.500 3.700-6.500 8-6.500s7.300 2 8 6.500"/>') };
 const DISLI = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.3"/><circle cx="9" cy="17" r="2.3"/></svg>';
 
 // ---------- Durum ----------
@@ -249,13 +252,13 @@ function ogunSatir(o) {
   const alt = (o.yemekler || []).filter((y) => y.alternatif);
   const tasarruf = alt.reduce((t, y) => t + (y.kcal - y.alternatif.kcal), 0);
   const ipucu = tasarruf >= 10 ? `<div class="ipucu">💡 ${alt.map((y) => esc(y.alternatif.ad)).join(', ')} olsaydı ~${trSayi(tasarruf)} kcal daha az</div>` : '';
-  return `<button class="ogun" data-id="${o.id}">${img}<div class="bilgi"><div class="ad">${esc(ad)}</div><div class="ic">${o.sonradan ? 'sonradan eklendi' : saatYazi(o.zaman)} · P ${Math.round(o.toplam?.p || 0)} · K ${Math.round(o.toplam?.k || 0)} · Y ${Math.round(o.toplam?.y || 0)}</div>${ipucu}</div><span class="kcal">~${trSayi(o.toplam?.kcal || 0)}</span></button>`;
+  return `<button class="ogun" data-id="${o.id}">${img}<div class="bilgi"><div class="ad">${esc(ad)}</div><div class="ic">${o.sonradan ? 'sonradan eklendi' : saatYazi(o.zaman)} · Protein ${Math.round(o.toplam?.p || 0)} · Karb ${Math.round(o.toplam?.k || 0)} · Yağ ${Math.round(o.toplam?.y || 0)}</div>${ipucu}</div><span class="kcal">~${trSayi(o.toplam?.kcal || 0)}</span></button>`;
 }
 // Özet metnini cümle cümle ayırır ("2.090" içindeki nokta bölünmez: ardından boşluk yok)
 const cumleler = (m) => String(m || '').split(' ').reduce((l, k) => { if (!l.length || /[.!?]$/.test(l.at(-1))) l.push(k); else l[l.length - 1] += ' ' + k; return l; }, []).filter((c) => c.trim());
 function kocKart(oz, baslik, kapatId) {
   if (!oz) return '';
-  return `<div class="kart koc"><div class="baslik"><b>🏋️ ${esc(baslik)}</b>${kapatId ? `<button class="soluk" aria-label="Kapat" data-kapat="${kapatId}">✕</button>` : ''}</div>
+  return `<div class="kart koc"><div class="baslik"><b>🏋️ ${esc(baslik)}</b>${kapatId ? `<button class="soluk" aria-label="Kapat" data-kapat="${kapatId}">${CARPI}</button>` : ''}</div>
     <ul class="sayisal">${cumleler(oz.sayisal).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>${oz.metin ? `<p class="metin">${esc(oz.metin)}</p>` : ''}</div>`;
 }
 function bugunHtml() {
@@ -289,7 +292,7 @@ function bugunHtml() {
   const hGun = gunListesi().filter((g) => g.tarih >= pzt && g.tarih < (bugunMu ? t : gunKaydir(t, 1)));
   const hf = haftaOzeti(hGun, h.harcama, h.kcal);
   // Katlanır: kapalıyken tek satır özet (öğünler ve su ekrana sığsın); açık/kapalı hâli telefonda hatırlanır
-  const dengeOzet = yarinMi ? `hedef ~${trSayi(hedef)}` : yarinBorc > 0 ? `<span class="eksi">yarına +${trSayi(yarinBorc)}</span>` : kalan < 0 ? `<span class="eksi">+${trSayi(-kalan)} fazla</span>` : `<span class="arti">${bugunMu ? 'kalan' : 'altında'} ${trSayi(kalan)}</span>`;
+  const dengeOzet = yarinMi ? `hedef ~${trSayi(hedef)}` : yarinBorc > 0 ? `<span class="eksi">${bugunMu ? 'yarından' : 'ertesi günden'} ${trSayi(yarinBorc)} düşer</span>` : kalan < 0 ? `<span class="eksi">+${trSayi(-kalan)} fazla</span>` : `<span class="arti">${bugunMu ? 'kalan' : 'altında'} ${trSayi(kalan)}</span>`;
   const denge = `<details class="kart denge" id="dengeKart" ${yarinMi || yerel.al('bpt-denge-acik') === '1' ? 'open' : ''}><summary><h2>Kalori dengesi</h2><span class="d-ozet">${dengeOzet}</span><i class="d-ok" aria-hidden="true">›</i></summary>
     <div class="d-satir"><span>Normal hedefin</span><b>~${trSayi(h.kcal)}</b></div>
     <div class="d-satir"><span>Önceki günlerden kalan fazla</span><b class="${devir > 0 ? 'eksi' : ''}">${devir > 0 ? trSayi(devir) : '0'}</b></div>
@@ -307,7 +310,7 @@ function bugunHtml() {
   if (yarinMi) return `<div class="sayfa">${gun}${denge}<div class="kart bos"><span class="buyuk-emoji">🌅</span>Yarın sabah 06:00'da başlar.</div></div>`;
   return `<div class="sayfa ${yazilir ? 'cubuklu' : ''}">
     ${gun}
-    ${dunGoster ? kocKart(dunOz, 'Dünün koçu', dun) : ''}
+    ${dunGoster ? kocKart(dunOz, 'Dün nasıl geçti', dun) : ''}
     ${gunOz ? kocKart(gunOz, 'Koçun yorumu') : ''}
     <div class="kart"><div class="ozet">${halka(kalan, hedef, top.kcal)}<div>
       ${makro('m-p', 'Protein', top.p, h.protein)}${makro('m-k', 'Karbonhidrat', top.k, h.karb)}${makro('m-y', 'Yağ', top.y, h.yag)}
@@ -383,7 +386,7 @@ function yemekSatir(y, i, oranlar, ek) {
   const mik = !oranlar ? '' : yok
     ? `<div class="mik"><span class="mik-yok">${ic ? 'İçmedim' : 'Yemedim'}</span><button type="button" class="mik-geri" data-geri="${i}">Geri al</button></div>`
     : `<div class="mik"><button type="button" data-mi="${i}" data-yon="-1" aria-label="Azalt">−</button><span class="mik-yazi">${esc(miktarYazi(y, oran))}</span><button type="button" data-mi="${i}" data-yon="1" aria-label="Artır">+</button>${ek && !ic ? `<button type="button" class="mik-ek" data-ek="${i}" data-m="kasik">+1 kaşık</button>` : ''}<button type="button" class="mik-x" data-sifir="${i}">${ic ? 'İçmedim' : 'Yemedim'}</button></div>`;
-  return `<div class="yemek-satir${yok ? ' yok' : ''}"><div style="flex:1;min-width:0"><div class="y-ad">${esc(y.ad)}</div>${yok ? '' : `<div class="mk">~${y.gram} ${birim} · P ${m1(y.p)} · K ${m1(y.k)} · Y ${m1(y.y)}</div>`}${a}${mik}</div><b>${yok ? '0' : '~' + trSayi(y.kcal)}</b></div>`;
+  return `<div class="yemek-satir${yok ? ' yok' : ''}"><div style="flex:1;min-width:0"><div class="y-ad">${esc(y.ad)}</div>${yok ? '' : `<div class="mk">~${y.gram} ${birim} · Protein ${m1(y.p)} · Karb ${m1(y.k)} · Yağ ${m1(y.y)}</div>`}${a}${mik}</div><b>${yok ? '0' : '~' + trSayi(y.kcal)}</b></div>`;
 }
 // Miktar düğmeleri: kok içindeki −/+/Yemedim/Geri al → degis(i, yeniOran)
 function miktarBagla(kok, taban, oranlar, degis) {
@@ -404,6 +407,8 @@ function kutuIcerik(u) {
   if (u.resim) return `<img src="data:image/jpeg;base64,${esc(u.resim)}" alt="">`;
   return `<span class="hz-emoji">${u.tip === 'icecek' ? '☕' : '🍽️'}</span>`;
 }
+// "Faz 3: …" cümlesi yalnız 3. fazda gösterilir
+const nasilYazi = (h) => { const b = S.fit?.programBasla; return b && programGunu(bugun(), b).faz >= 3 ? h.nasil : String(h.nasil || '').replace(/\s*Faz 3:.*$/s, ''); };
 const urunler = () => S.fit?.urunler || [];
 const fincan = () => S.fit?.fincanMl || 200;
 function baglam() {
@@ -597,7 +602,7 @@ const gunTamam = (g) => gunYapildi(S.antrenmanlar[g]);
 function hareketHtml(h, i) {
   const m = h.birim === 'sn' ? `${h.miktar} sn` : `${h.miktar} tekrar${h.tek ? ' (her taraf)' : ''}`;
   return `<details class="hareket"><summary><span class="no">${i + 1}</span><div><div class="ad">${esc(h.ad)}</div><div class="soluk kucuk">${m}</div></div><span class="ok-ac">›</span></summary>
-    ${animSvg(h.anim, 'kucuk-anim')}<p class="nasil">${esc(h.nasil)}</p><a class="btn ince" href="${esc(h.video)}" target="_blank" rel="noopener">▶ Videoyu izle</a></details>`;
+    ${animSvg(h.anim, 'kucuk-anim')}<p class="nasil">${esc(nasilYazi(h))}</p><a class="btn ince" href="${esc(h.video)}" target="_blank" rel="noopener">▶ Videoyu izle</a></details>`;
 }
 function seansKart(baslik, s, yapildi, id) {
   return `<div class="kart seans ${yapildi ? 'tamam' : ''}"><h2>${esc(baslik)} · ${s.tur} tur</h2>
@@ -729,7 +734,7 @@ async function akisIleri() {
 }
 function akisHtml() {
   const a = S.akis, p = a.plan, n = p.hareketler.length;
-  const ilerleme = `<div class="akis-ust"><button class="ikon-btn" id="akisKapat" aria-label="Çık">✕</button><span>${esc(a.baslik)}</span><b>Tur ${a.tur}/${p.tur}</b></div>
+  const ilerleme = `<div class="akis-ust"><button class="ikon-btn" id="akisKapat" aria-label="Çık">${CARPI}</button><span>${esc(a.baslik)}</span><b>Tur ${a.tur}/${p.tur}</b></div>
     <div class="akis-noktalar">${Array.from({ length: p.tur }, (_, t) => Array.from({ length: n }, (_, i) => { const once = t + 1 < a.tur || (t + 1 === a.tur && (i < a.i || a.asama === 'bitti')); const simdi = t + 1 === a.tur && i === a.i && a.asama === 'hareket'; return `<i class="${once ? 'ok' : ''} ${simdi ? 'simdi' : ''}"></i>`; }).join('')).join('<span></span>')}</div>`;
   if (a.asama === 'bitti') {
     return `<div class="sayfa akis">${ilerleme}<div class="akis-bitti"><span class="buyuk-emoji">🎉</span>
@@ -751,7 +756,7 @@ function akisHtml() {
   const sonraki = a.i < n - 1 ? p.hareketler[a.i + 1].ad : a.tur < p.tur ? 'Dinlenme' : 'Bitiş';
   return `<div class="sayfa akis">${ilerleme}
     <div class="akis-hareket">${animSvg(h.anim, 'buyuk-anim')}<p class="soluk">${a.i + 1}. hareket</p><h1>${esc(h.ad)}</h1><div class="akis-miktar">${miktar}</div>
-      <p class="nasil">${esc(h.nasil)}</p>
+      <p class="nasil">${esc(nasilYazi(h))}</p>
       <a class="btn ince" href="${esc(h.video)}" target="_blank" rel="noopener">▶ Nasıl yapılır videosu</a></div>
     ${h.birim === 'sn' ? (a.bitis ? `<div class="sayac-halka" id="halkaSayac"><span id="sayac">${h.miktar}</span></div>` : `<button class="btn ana akis-buyuk" id="akisSure">⏱ ${h.miktar} sn başlat</button>`) : `<button class="btn ana akis-buyuk" id="akisYaptim">✓ Yaptım</button>`}
     <p class="soluk kucuk" style="text-align:center">Sıradaki: ${esc(sonraki)}</p>${geriBtn}</div>`;
@@ -837,22 +842,22 @@ function ayarHtml() {
   return `<div class="sayfa">
     <div class="ust"><button class="ikon-btn geri" id="geri">‹</button><h1>Ayarlar</h1><span style="width:40px"></span></div>
     <div class="kart">
-      <button class="satir-btn" id="gnc"><span>🔄 Uygulamayı Güncelle</span><span class="rozet">v${SURUM}</span></button>
-      <button class="satir-btn" id="ur"><span>🥫 Ürünlerim ve fincanım</span><span class="rozet">${urunler().length} ürün · ${fincan()} ml</span></button>
-      <button class="satir-btn" id="cn"><span>🤖 Claude Notları</span><span class="rozet ${bekleyen ? 'uyari' : ''}">${bekleyen ? bekleyen + ' bekliyor' : '›'}</span></button>
-      <button class="satir-btn" id="pd"><span>👤 Profil</span><span class="soluk kucuk">${p.cinsiyet === 'kadin' ? 'Kadın' : 'Erkek'}, ${p.yas} · ${p.cm} cm · ${trSayi(p.kg, 1)} kg</span></button>
+      <button class="satir-btn" id="gnc"><span class="ay">${AY.yenile}Güncellemeyi denetle</span><span class="rozet">v${SURUM}</span></button>
+      <button class="satir-btn" id="ur"><span class="ay">${AY.bardak}Ürünlerim ve fincanım</span><span class="rozet">${urunler().length} ürün · ${fincan()} ml</span></button>
+      <button class="satir-btn" id="cn"><span class="ay">${AY.not}Claude Notları</span><span class="rozet ${bekleyen ? 'uyari' : ''}">${bekleyen ? bekleyen + ' bekliyor' : 'Yaz'}</span></button>
+      <button class="satir-btn" id="pd"><span class="ay">${AY.kisi}Profil</span><span class="soluk kucuk">${p.cinsiyet === 'kadin' ? 'Kadın' : 'Erkek'}, ${p.yas} · ${p.cm} cm · ${trSayi(p.kg, 1)} kg</span></button>
     </div>
     <div class="kart"><h2>Günlük hedefler</h2>
-      <p class="kucuk soluk" style="margin-top:0">Hesap: günlük harcaman ~${trSayi(h.harcama)} kcal − 500 açık. Önceki günlerin fazlası düşülse bile hedef alt sınırın altına inmez. Protein = hedef kilo × 2 g.</p>
+      <p class="kucuk soluk" style="margin-top:0">Kutuları boş bırak, ben hesaplarım: günde ~${trSayi(h.harcama)} kcal yakıyorsun, kilo vermen için 500 eksiği hedefin olur. Hedef hiçbir gün alt sınırın altına inmez.</p>
       <form id="hf"><div class="uc">
         <div class="alan"><label>Kalori (kcal)</label><input name="kcal" inputmode="numeric" placeholder="${trSayi(h.kcal)}" value="${e.kcal ?? ''}"></div>
         <div class="alan"><label>Protein (g)</label><input name="protein" inputmode="numeric" placeholder="${h.protein}" value="${e.protein ?? ''}"></div>
         <div class="alan"><label>Alt sınır (kcal)</label><input name="taban" inputmode="numeric" placeholder="${trSayi(h.taban)}" value="${e.taban ?? ''}"></div>
-      </div><p class="kucuk soluk" style="margin-top:0">Boş bırakırsan otomatik hesaplanır. Karbonhidrat ~${h.karb} g, yağ ~${h.yag} g.</p>
+      </div><p class="kucuk soluk" style="margin-top:0">Buna göre karbonhidrat ~${h.karb} g, yağ ~${h.yag} g.</p>
       <button class="btn ince" type="submit">Hedefleri kaydet</button></form></div>
-    <div class="kart"><h2>Fotoğraf okuma (Gemini)</h2>
+    <div class="kart"><h2>Fotoğraftan kalori okuma</h2>
       <div class="satir-btn" style="border:0;padding-top:0"><span>Durum</span>${S.fit?.geminiAnahtar ? '<span class="rozet tamam">Açık ✓</span>' : '<span class="rozet uyari">Kurulmadı</span>'}</div>
-      <form id="af"><div class="alan"><label>Gemini API anahtarı (aistudio.google.com → Get API key)</label><input id="ak" placeholder="${S.fit?.geminiAnahtar ? '•••• kayıtlı, değiştirmek için yapıştır' : 'AIza…'}" autocomplete="off"></div>
+      <form id="af"><div class="alan"><label>Gemini anahtarı (aistudio.google.com adresinden ücretsiz)</label><input id="ak" placeholder="${S.fit?.geminiAnahtar ? '•••• kayıtlı, değiştirmek için yapıştır' : 'AIza…'}" autocomplete="off"></div>
       <button class="btn ince" type="submit">Anahtarı kaydet</button></form></div>
     <button class="btn tehlike" id="cik">Çıkış yap</button>
     <p class="soluk kucuk" style="text-align:center">BPT v${SURUM} · Değerler tahmindir; sağlık sorunun varsa doktoruna danış.</p>
@@ -889,11 +894,11 @@ function urunlerHtml() {
   const l = urunler();
   return `<div class="sayfa">
     <div class="ust"><button class="ikon-btn geri" id="geri">‹</button><h1>Ürünlerim</h1><span style="width:40px"></span></div>
-    <form id="ff" class="kart"><h2>Fincanım / bardağım</h2>
-      <div class="btn-satir"><div class="alan" style="flex:1;margin:0"><input id="fm" inputmode="numeric" value="${fincan()}"></div><button class="btn ince" style="flex:0 0 110px" type="submit">ml kaydet</button></div>
+    <form id="ff" class="kart"><h2>Fincanım kaç ml?</h2>
+      <div class="btn-satir"><div class="alan" style="flex:1;margin:0"><input id="fm" inputmode="numeric" value="${fincan()}"></div><button class="btn ince" style="flex:0 0 110px" type="submit">Kaydet</button></div>
       <p class="kucuk soluk" style="margin:8px 0 0">İçecekleri bu hacimde sayarım. Şekersiz kabul ederim.</p></form>
     <div class="kart"><h2>Kayıtlı ürünler</h2>
-      ${l.length ? l.map((u, i) => { const k = urunKalem(u); return `<div class="not"><div class="metin"><b>${esc(u.ad)}</b><div class="soluk kucuk">Bir seferde ${k.gram} ${k.birim} · ~${trSayi(k.kcal)} kcal · P ${m1(k.p)} K ${m1(k.k)} Y ${m1(k.y)}${u.kcal ? ` · 100 ${u.birim}: ${u.kcal} kcal` : ''}</div></div><button class="soluk" data-duz="${i}">✎</button><button class="soluk" data-sil="${i}">✕</button></div>`; }).join('')
+      ${l.length ? l.map((u, i) => { const k = urunKalem(u); return `<div class="not"><div class="metin"><b>${esc(u.ad)}</b><div class="soluk kucuk">Bir seferde ${k.gram} ${k.birim} · ~${trSayi(k.kcal)} kcal · Protein ${m1(k.p)} · Karb ${m1(k.k)} · Yağ ${m1(k.y)}${u.kcal ? ` · 100 ${u.birim}: ${u.kcal} kcal` : ''}</div></div><button class="soluk" data-duz="${i}" aria-label="Düzenle">${KALEM}</button><button class="soluk" data-sil="${i}">${CARPI}</button></div>`; }).join('')
         : '<div class="bos">Sık tükettiğin ürünlerin paketindeki besin tablosunu çek; Bugün sayfasında tek dokunuşla eklersin.</div>'}
     </div>
     <div class="btn-satir"><button class="btn ana" id="pk">📷 Paketten ekle</button><button class="btn" id="el">✍️ Elle ekle</button></div>
@@ -985,8 +990,8 @@ function claudeHtml() {
     <p class="soluk kucuk" style="margin-top:0">BPT'de görmek istediğin değişiklikleri buraya yaz. Claude'a “BPT notlarına bak” dediğinde bekleyenleri yapar.</p>
     <form id="nf" class="kart"><div class="alan"><textarea id="nm" rows="3" placeholder="Örn: Kahvaltıda yumurta sayısını sorsun">${esc(S.cnDuz ? (notlar.find((n) => n.id === S.cnDuz)?.metin || '') : '')}</textarea></div>
       <button class="btn ana ince" type="submit">${S.cnDuz ? 'Güncelle' : 'Not ekle'}</button>${S.cnDuz ? '<button class="btn ince" type="button" id="nv" style="margin-top:8px">Vazgeç</button>' : ''}</form>
-    <div class="kart">${notlar.length ? notlar.map((n) => `<div class="not" data-id="${esc(n.id)}"><button class="tik" data-tik="${esc(n.id)}" aria-label="Tamamlandı"></button><div class="metin">${esc(n.metin)}<div class="soluk kucuk">${new Date(n.zaman).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</div></div><button class="soluk" data-duz="${esc(n.id)}">✎</button><button class="soluk" data-sil="${esc(n.id)}">✕</button></div>`).join('') : '<div class="bos">Bekleyen not yok.</div>'}</div>
-    <p class="soluk kucuk">Yuvarlağa dokun: tamamlandı, listeden kalkar.</p>
+    <div class="kart">${notlar.length ? notlar.map((n) => `<div class="not" data-id="${esc(n.id)}"><button class="tik" data-tik="${esc(n.id)}" aria-label="Tamamlandı"></button><div class="metin">${esc(n.metin)}<div class="soluk kucuk">${new Date(n.zaman).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</div></div><button class="soluk" data-duz="${esc(n.id)}" aria-label="Düzenle">${KALEM}</button><button class="soluk" data-sil="${esc(n.id)}">${CARPI}</button></div>`).join('') : '<div class="bos">Bekleyen not yok.</div>'}</div>
+    <p class="soluk kucuk">Kutuya dokun: tamamlandı, listeden kalkar.</p>
   </div>`;
 }
 function claudeBagla() {
