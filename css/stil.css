@@ -92,7 +92,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .btn-satir .btn { flex: 1; }
 .seg { display: flex; background: var(--kart2); border-radius: 12px; padding: 4px; gap: 4px; }
 .seg button { flex: 1; min-height: 40px; border-radius: 9px; font-weight: 600; color: var(--soluk); }
-.seg button.secili { background: var(--vurgu); color: var(--vurgu-yazi); }
+.seg { isolation: isolate; }
+.seg button { position: relative; }
+.seg button.secili { color: var(--vurgu-yazi); }
+.seg button.secili::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--vurgu); }
 
 /* ---------- Form ---------- */
 .alan { margin-bottom: 12px; }
@@ -371,3 +374,16 @@ details.hareket summary { min-height: 60px; }
 .hz:has(.hz-emoji) .hz-emoji { font-size: 32px; } .hz:has(.hz-emoji) .hz-emoji2 { top: 6px; left: 7px; font-size: 15px; }
 .hz:has(.hz-emoji) .hz-ad { position: static; background: none; padding: 0; min-height: 26px; display: grid; place-items: center; overflow: visible; -webkit-line-clamp: none; }
 .anim circle.ayak { stroke: none; }
+
+/* ---------- Yumuşak geçişler (js/gecis.js) ---------- */
+.gecis-eski { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+.gecis-eski * { animation: none !important; }
+/* Alt menüde seçili sekmenin çizgisi: sekme değişince yenisine kayar */
+.menu button { position: relative; }
+.menu button.secili::before { content: ''; position: absolute; z-index: -1; top: 0; left: calc(50% - 16px); width: 32px; height: 3px; border-radius: 0 0 3px 3px; background: var(--vurgu); }
+/* Basınca hafif küçülür, bırakınca yumuşakça geri gelir */
+:where(.btn, .seg button, .menu button, .ikon-btn, .satir-btn, .foto-btn, .ogun) { transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+:where(.btn, .seg button, .menu button, .ikon-btn, .satir-btn, .foto-btn, .ogun):active { transform: scale(.96); transition-duration: .05s; }
+@media (prefers-reduced-motion: reduce) { :where(.btn, .seg button, .menu button, .ikon-btn, .satir-btn, .foto-btn, .ogun):active { transform: none; } }
+/* Yana kayan sayfa ekranı taşırmasın */
+#app, .sayfa { overflow-x: clip; }

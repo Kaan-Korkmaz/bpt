@@ -5,8 +5,9 @@ import { gorselHazirla } from './gorsel.js';
 import { programGunu, seans, cezaGunu, gunYapildi, CEZA, akisIlerle, akisGeri, testHaftasi, DINLENME_SN, SEANS_AD, FAZ_AD, TOPLAM_HAFTA } from './program.js';
 import { kiloGrafigi } from './grafik.js';
 import { animSvg } from './animasyon.js';
+import { gecisliCiz, hapOlc, hapKaydir } from './gecis.js';
 
-const SURUM = '1.21.0';
+const SURUM = '1.22.0';
 const CIZ = (p) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const KALEM = CIZ('<path d="M4 20l1-4.500L16.500 4a2 2 0 0 1 3 0l.500.500a2 2 0 0 1 0 3L8.500 19z"/>'), CARPI = CIZ('<path d="M6 6l12 12M18 6L6 18"/>');
 const AY = { yenile: CIZ('<path d="M20 11a8 8 0 0 0-14.500-3.500L3 10M4 13a8 8 0 0 0 14.500 3.500L21 14M3 4.500V10h5.500M21 19.500V14h-5.500"/>'), bardak: CIZ('<path d="M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M8.500 2.500v2.500M12.500 2.500v2.500"/>'), not: CIZ('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/>'), kisi: CIZ('<circle cx="12" cy="8" r="4"/><path d="M4 21c.700-4.500 3.700-6.500 8-6.500s7.300 2 8 6.500"/>') };
@@ -128,12 +129,27 @@ function ekranAdi() {
   if (S.akis) return 'akis';
   return S.sekme;
 }
+// Ekranların geçiş sırası: sonraki sağdan, önceki soldan gelir. Bugün sayfasında gün değişince üst başlık yerinde kalır, altı kayar.
+const SIRA = ['antrenman', 'bugun', 'gelisim', 'ayar', 'plan', 'claude', 'urunler', 'profil', 'urunform', 'onay', 'akis'];
+let sonYer = null;
+function gecisYonu(ekran) {
+  const gun = ekran === 'bugun' ? S.gun || bugun() : '', o = sonYer;
+  sonYer = { ekran, gun };
+  if (!o) return [0, ''];
+  if (o.ekran !== ekran) return [SIRA.includes(ekran) && SIRA.includes(o.ekran) ? Math.sign(SIRA.indexOf(ekran) - SIRA.indexOf(o.ekran)) : 0, ''];
+  return [o.gun === gun ? 0 : gun > o.gun ? 1 : -1, '.gun-sec'];
+}
+/** Seçim düğmesi değişirken zeminini kaydır */
+const segSec = (sec, b) => { const once = hapOlc(app); app.querySelectorAll(sec).forEach((x) => x.classList.toggle('secili', x === b)); hapKaydir(app, once); };
 function ciz(zorla = false) {
   // ekran değiştiyse (ör. giriş başarılı oldu) yazılan bir şey olsa bile mutlaka çiz
   const ekran = ekranAdi();
   if (!zorla && ekran === S.sonEkran && mesgul()) return;
   S.sonEkran = ekran;
   S.kirli = false;
+  gecisliCiz(app, ekraniYaz, ...gecisYonu(ekran));
+}
+function ekraniYaz() {
   if (!S.user) { app.innerHTML = girisHtml(); girisBagla(); return; }
   if (!S.yuklendi.fit) { app.innerHTML = '<div class="acilis"><img src="icons/icon-192.png" alt="BPT" width="96" height="96"></div>'; return; }
   if (!profilTamam(profil()) || S.profilDuzen) { app.innerHTML = profilHtml(); profilBagla(); return; }
@@ -214,7 +230,7 @@ function profilHtml() {
 }
 function profilBagla() {
   let cins = profil().cinsiyet || null;
-  app.querySelectorAll('#pc button').forEach((b) => (b.onclick = () => { S.kirli = true; cins = b.dataset.c; app.querySelectorAll('#pc button').forEach((x) => x.classList.toggle('secili', x === b)); }));
+  app.querySelectorAll('#pc button').forEach((b) => (b.onclick = () => { S.kirli = true; cins = b.dataset.c; segSec('#pc button', b); }));
   if ($('#pg')) $('#pg').onclick = () => { S.profilDuzen = false; ciz(true); };
   $('#pf').onsubmit = async (e) => {
     e.preventDefault();
@@ -963,7 +979,7 @@ function urunFormBagla() {
   $('#uv').onclick = () => { S.urunTaslak = null; sekmeGit('urunler'); };
   if (!$('#uf')) return;
   $('#ug').onclick = () => { S.fotoModu = 'urunResim'; const f = $('#foto'); f.value = ''; f.click(); };
-  app.querySelectorAll('#ut button').forEach((b) => (b.onclick = () => { S.urunTaslak.tip = b.dataset.t; S.kirli = true; app.querySelectorAll('#ut button').forEach((x) => x.classList.toggle('secili', x === b)); }));
+  app.querySelectorAll('#ut button').forEach((b) => (b.onclick = () => { S.urunTaslak.tip = b.dataset.t; S.kirli = true; segSec('#ut button', b); }));
   $('#uf').onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target), u = S.urunTaslak;
